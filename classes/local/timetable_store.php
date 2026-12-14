@@ -41,8 +41,8 @@ final class timetable_store {
         global $DB;
 
         $timetable = [];
-        foreach ($DB->get_records(self::TABLE, ['userid' => $userid], '', 'id, weekday, period, courseid') as $slot) {
-            $timetable[(int) $slot->weekday][(int) $slot->period] = (int) $slot->courseid;
+        foreach ($DB->get_records(self::TABLE, ['userid' => $userid], '', 'id, weekday, lessonperiod, courseid') as $slot) {
+            $timetable[(int) $slot->weekday][(int) $slot->lessonperiod] = (int) $slot->courseid;
         }
         return $timetable;
     }
@@ -73,7 +73,7 @@ final class timetable_store {
                     $records[] = (object) [
                         'userid' => $userid,
                         'weekday' => (int) $weekday,
-                        'period' => (int) $period,
+                        'lessonperiod' => (int) $period,
                         'courseid' => (int) $courseid,
                         'timemodified' => $now,
                     ];

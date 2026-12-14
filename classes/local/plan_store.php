@@ -99,7 +99,7 @@ final class plan_store {
         if ($existing) {
             $existing->slot = $slot;
             $existing->plandate = $plandate;
-            $existing->period = $period;
+            $existing->lessonperiod = $period;
             $existing->timemodified = $now;
             $DB->update_record(self::TABLE, $existing);
             $id = (int) $existing->id;
@@ -110,7 +110,7 @@ final class plan_store {
                 'cmid' => $cm->id,
                 'slot' => $slot,
                 'plandate' => $plandate,
-                'period' => $period,
+                'lessonperiod' => $period,
                 'timecreated' => $now,
                 'timemodified' => $now,
             ]);

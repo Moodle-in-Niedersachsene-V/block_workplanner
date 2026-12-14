@@ -14,7 +14,7 @@ sideways in a narrow block.
 - The school sets its lesson periods once as a site setting (`block_workplanner/periods`,
   one line `number | start | end`). Periods apply from Monday to Friday. An empty value
   switches them off. Invalid lines are refused on saving (`admin\setting_periods`).
-- A day plan may carry a lesson period (`block_workplanner_plan.period`, 0 = whole day).
+- A day plan may carry a lesson period (`block_workplanner_plan.lessonperiod`, 0 = whole day; not "period", which MariaDB reserves).
   `set_plan` refuses periods that are not in the grid. Plans whose period was removed
   from the grid later count as whole-day plans.
 - Each learner may enter their own timetable (`block_workplanner_timetable`): one course

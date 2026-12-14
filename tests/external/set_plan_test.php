@@ -156,10 +156,10 @@ final class set_plan_test extends \advanced_testcase {
         [, $page, $student] = $this->create_student_with_page();
 
         set_plan::execute($page->cmid, plan_store::SLOT_DAY, time(), 3);
-        $this->assertEquals(3, $DB->get_field('block_workplanner_plan', 'period', ['userid' => $student->id]));
+        $this->assertEquals(3, $DB->get_field('block_workplanner_plan', 'lessonperiod', ['userid' => $student->id]));
 
         set_plan::execute($page->cmid, plan_store::SLOT_LATER, 0, 3);
-        $this->assertEquals(0, $DB->get_field('block_workplanner_plan', 'period', ['userid' => $student->id]));
+        $this->assertEquals(0, $DB->get_field('block_workplanner_plan', 'lessonperiod', ['userid' => $student->id]));
     }
 
     /**

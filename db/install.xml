@@ -12,7 +12,7 @@
         <FIELD NAME="cmid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" COMMENT="Planned course module"/>
         <FIELD NAME="slot" TYPE="char" LENGTH="10" NOTNULL="true" DEFAULT="day" SEQUENCE="false" COMMENT="day = planned for a day, later = later area without a day"/>
         <FIELD NAME="plandate" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Midnight of the planned day in the user's time zone, 0 for the later area"/>
-        <FIELD NAME="period" TYPE="int" LENGTH="4" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Lesson period of the planned day, 0 for the whole day"/>
+        <FIELD NAME="lessonperiod" TYPE="int" LENGTH="4" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Lesson period of the planned day, 0 for the whole day"/>
         <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
         <FIELD NAME="timemodified" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
       </FIELDS>
@@ -31,7 +31,7 @@
         <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
         <FIELD NAME="userid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" COMMENT="User whose timetable this is"/>
         <FIELD NAME="weekday" TYPE="int" LENGTH="2" NOTNULL="true" SEQUENCE="false" COMMENT="Day of the week, 1 = Monday to 5 = Friday"/>
-        <FIELD NAME="period" TYPE="int" LENGTH="4" NOTNULL="true" SEQUENCE="false" COMMENT="Lesson period as numbered in the site's period grid"/>
+        <FIELD NAME="lessonperiod" TYPE="int" LENGTH="4" NOTNULL="true" SEQUENCE="false" COMMENT="Lesson period as numbered in the site's period grid"/>
         <FIELD NAME="courseid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" COMMENT="Course taking place in this period"/>
         <FIELD NAME="timemodified" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
       </FIELDS>
@@ -41,7 +41,7 @@
         <KEY NAME="courseid" TYPE="foreign" FIELDS="courseid" REFTABLE="course" REFFIELDS="id"/>
       </KEYS>
       <INDEXES>
-        <INDEX NAME="userslot" UNIQUE="true" FIELDS="userid, weekday, period"/>
+        <INDEX NAME="userslot" UNIQUE="true" FIELDS="userid, weekday, lessonperiod"/>
       </INDEXES>
     </TABLE>
   </TABLES>

@@ -53,14 +53,14 @@ class provider implements core_userlist_provider, metadata_provider, plugin_prov
             'cmid' => 'privacy:metadata:plan:cmid',
             'slot' => 'privacy:metadata:plan:slot',
             'plandate' => 'privacy:metadata:plan:plandate',
-            'period' => 'privacy:metadata:plan:period',
+            'lessonperiod' => 'privacy:metadata:plan:period',
             'timecreated' => 'privacy:metadata:plan:timecreated',
             'timemodified' => 'privacy:metadata:plan:timemodified',
         ], 'privacy:metadata:plan');
         $collection->add_database_table('block_workplanner_timetable', [
             'userid' => 'privacy:metadata:timetable:userid',
             'weekday' => 'privacy:metadata:timetable:weekday',
-            'period' => 'privacy:metadata:timetable:period',
+            'lessonperiod' => 'privacy:metadata:timetable:period',
             'courseid' => 'privacy:metadata:timetable:courseid',
             'timemodified' => 'privacy:metadata:timetable:timemodified',
         ], 'privacy:metadata:timetable');
@@ -154,17 +154,17 @@ class provider implements core_userlist_provider, metadata_provider, plugin_prov
                     'cmid' => $plan->cmid,
                     'slot' => $plan->slot,
                     'plandate' => $plan->plandate ? transform::date($plan->plandate) : '',
-                    'period' => $plan->period,
+                    'period' => $plan->lessonperiod,
                     'timecreated' => transform::datetime($plan->timecreated),
                     'timemodified' => transform::datetime($plan->timemodified),
                 ];
             }
             $timetable = [];
-            $slots = $DB->get_records('block_workplanner_timetable', ['userid' => $userid], 'weekday, period');
+            $slots = $DB->get_records('block_workplanner_timetable', ['userid' => $userid], 'weekday, lessonperiod');
             foreach ($slots as $slot) {
                 $timetable[] = (object) [
                     'weekday' => $slot->weekday,
-                    'period' => $slot->period,
+                    'period' => $slot->lessonperiod,
                     'courseid' => $slot->courseid,
                     'timemodified' => transform::datetime($slot->timemodified),
                 ];

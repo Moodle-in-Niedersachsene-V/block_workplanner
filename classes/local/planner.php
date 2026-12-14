@@ -806,7 +806,7 @@ final class planner {
      * @return int
      */
     private function plan_period(\stdClass $plan): int {
-        $period = (int) ($plan->period ?? 0);
+        $period = (int) ($plan->lessonperiod ?? 0);
         return $this->grid->has($period) ? $period : 0;
     }
 
