@@ -1,37 +1,30 @@
-# ADR 0001: Other plugins extend the planner through a hook
+# ADR 0001: Data from other plugins through a hook
 
-Status: accepted, 20.10.2026
+## Status
+
+Accepted (build 2026102001).
 
 ## Context
 
-The work planner shows data that other plugins own: teacher information, notes on
-activities and competencies come from the course assistant (`local_kursassistent`).
-The course assistant will get an English component name before its Marketplace
-submission, and schools may run the planner without it.
+Teacher information, notes on activities and competencies come from other plugins, for
+example local_kursassistent. The planner must not depend on them: it has to work alone
+and with any number of providers.
 
 ## Decision
 
-The planner defines the hook `\block_workplanner\hook\extend_planner` and dispatches it
-once per build. Plugins that want to add data register a callback in their own
-`db/hooks.php`. The planner never names another plugin in its code.
+The planner dispatches its own hook `\block_workplanner\hook\extend_planner` once per
+page view or `get_planner` call. The hook carries the user id and the ids of the shown
+courses. Callbacks may call:
 
-Everything else the planner shows comes from core: enrolments, activity dates,
-completion, and access restrictions for learning paths.
+- `add_info(int $courseid, string $text, string $authorname, int $timecreated)`
+- `add_note(int $cmid, string $text)`
+- `add_competency(int $cmid, int $competencyid, string $title)`
 
-## Contract
-
-- The hook carries the user id and the ids of the courses in the planner.
-- `add_info(courseid, text, authorname, timecreated)`: teacher information for the user.
-  A course outside the planner raises a `coding_exception`.
-- `add_note(cmid, text)`: a teacher note on an activity for the user.
-- `add_competency(cmid, competencyid, title)`: a competency assigned to an activity.
-- All texts are plain text. The planner escapes them on output.
-- The callback checks itself that the user may see what it adds.
+All texts are plain text; the planner escapes them in the templates. Data for courses
+outside `courseids` is ignored. Callbacks check their own permissions and must be fast,
+since they run on every dashboard view.
 
 ## Consequences
 
-- Renaming the course assistant changes only the course assistant.
-- The planner works without any callback; the sections for information and
-  competencies stay hidden then.
-- Changing the method signatures breaks callbacks in other plugins, so they change only
-  together with this ADR.
+- No dependency in `version.php`; providers depend on the planner, not the other way.
+- Providers return plain text only, so no HTML from other plugins reaches the dashboard.

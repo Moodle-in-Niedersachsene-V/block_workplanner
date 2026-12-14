@@ -144,4 +144,35 @@ final class set_plan_test extends \advanced_testcase {
             $this->assertFalse($DB->record_exists('block_workplanner_plan', ['userid' => $student->id]));
         }
     }
+
+    /**
+     * A plan for a lesson period stores the period; moving it to the later area clears it.
+     *
+     * @return void
+     */
+    public function test_plan_for_period(): void {
+        global $DB;
+        $this->resetAfterTest();
+        [, $page, $student] = $this->create_student_with_page();
+
+        set_plan::execute($page->cmid, plan_store::SLOT_DAY, time(), 3);
+        $this->assertEquals(3, $DB->get_field('block_workplanner_plan', 'period', ['userid' => $student->id]));
+
+        set_plan::execute($page->cmid, plan_store::SLOT_LATER, 0, 3);
+        $this->assertEquals(0, $DB->get_field('block_workplanner_plan', 'period', ['userid' => $student->id]));
+    }
+
+    /**
+     * A lesson period outside the site's period grid is refused.
+     *
+     * @return void
+     */
+    public function test_unknown_period_is_refused(): void {
+        $this->resetAfterTest();
+        set_config('periods', "1 | 08:00 | 08:45", 'block_workplanner');
+        [, $page] = $this->create_student_with_page();
+
+        $this->expectException(\invalid_parameter_exception::class);
+        set_plan::execute($page->cmid, plan_store::SLOT_DAY, time(), 2);
+    }
 }

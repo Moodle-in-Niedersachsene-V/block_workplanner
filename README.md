@@ -6,8 +6,18 @@ helps them plan their work.
 - **My tasks** in three views: *By deadline* (overdue, this week, next week, later),
   *Learning path* (steps in order, the next step highlighted) and *Free* (materials
   without a deadline and outside a learning path).
-- **My week plan**: seven days with the teachers' deadlines. Learners drag activities onto
-  a day or use the "Plan" menu, which also works with the keyboard and on touch screens.
+- **My week plan** in three views:
+  - *Overview*: seven days with the teachers' deadlines.
+  - *Week with lessons*: the school week as a timetable, one row per lesson period and a
+    row "Outside lessons".
+  - *Day*: one day with its lesson periods, with buttons for the previous and next day.
+    In a narrow block (for example on a phone) the planner shows this view automatically.
+
+  Learners drag activities onto a day or a lesson, or use the "Plan" menu, which also
+  works with the keyboard and on touch screens. The planner remembers the chosen view.
+- **My timetable**: learners enter which of their courses takes place in which lesson.
+  The course then appears in the lesson cells, and the "Plan" menu of a task suggests the
+  next three lessons of its course.
 - **Later**: a place for activities without a fixed day.
 - **My learning progress** per course, from activity completion.
 - **My competencies** and **information from your teachers**, provided by other plugins
@@ -35,6 +45,24 @@ do not see their own courses as tasks.
 3. Add the block to the default dashboard (*Site administration > Appearance >
    Default Dashboard page*), in the main content region, and reset the dashboards
    for all users if it should appear for everyone.
+
+## Settings
+
+*Site administration > Plugins > Blocks > Work planner > Lesson periods*: one lesson
+period per line in the form `number | start | end`, for example:
+
+```
+1 | 07:55 | 08:40
+2 | 08:40 | 09:25
+3 | 09:45 | 10:30
+```
+
+The periods apply from Monday to Friday. The default has eight periods from 08:00. An
+empty field switches lesson periods off; the planner then offers only the overview and the
+day view. A setting with a wrong line is not saved, and the error names the line.
+
+A deadline appears in the lesson period that contains its time; deadlines outside all
+periods (for example at 23:59) appear in the row "Outside lessons".
 
 ## Where the data comes from
 
@@ -76,9 +104,12 @@ The callback receives the hook with `$hook->userid` and `$hook->courseids` and m
 
 ## Privacy
 
-The plugin stores one record per planned activity: user, course, activity, day or
-"later", and times. Data export and deletion are implemented through the privacy API.
-Plans are removed when the activity, the course or the user is deleted.
+The plugin stores one record per planned activity (user, course, activity, day or
+"later", lesson period and times) and the user's own timetable (user, weekday, lesson
+period, course and time). It also keeps two user preferences: the chosen course and the
+chosen view of the week plan. Data export and deletion are implemented through the privacy API.
+Plans are removed when the activity, the course or the user is deleted; timetable entries
+when the course or the user is deleted.
 
 ## License
 

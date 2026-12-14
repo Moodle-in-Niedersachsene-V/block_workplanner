@@ -31,8 +31,9 @@ use core_privacy\local\request\writer;
 /**
  * Privacy provider of block_workplanner.
  *
- * The plugin stores the plans a user makes for their activities. Plans belong to the
- * user context of their owner, since the planner spans all of the user's courses.
+ * The plugin stores the plans a user makes for their activities and the user's own
+ * timetable. Both belong to the user context of their owner, since the planner spans
+ * all of the user's courses.
  *
  * @package    block_workplanner
  * @copyright  2026 Moodle in Niedersachsen e. V.
@@ -52,33 +53,48 @@ class provider implements core_userlist_provider, metadata_provider, plugin_prov
             'cmid' => 'privacy:metadata:plan:cmid',
             'slot' => 'privacy:metadata:plan:slot',
             'plandate' => 'privacy:metadata:plan:plandate',
+            'period' => 'privacy:metadata:plan:period',
             'timecreated' => 'privacy:metadata:plan:timecreated',
             'timemodified' => 'privacy:metadata:plan:timemodified',
         ], 'privacy:metadata:plan');
+        $collection->add_database_table('block_workplanner_timetable', [
+            'userid' => 'privacy:metadata:timetable:userid',
+            'weekday' => 'privacy:metadata:timetable:weekday',
+            'period' => 'privacy:metadata:timetable:period',
+            'courseid' => 'privacy:metadata:timetable:courseid',
+            'timemodified' => 'privacy:metadata:timetable:timemodified',
+        ], 'privacy:metadata:timetable');
         $collection->add_user_preference('block_workplanner_course', 'privacy:metadata:preference:course');
+        $collection->add_user_preference('block_workplanner_view', 'privacy:metadata:preference:view');
         return $collection;
     }
 
     /**
-     * Exports the course the user chose in the course selection.
+     * Exports the course the user chose in the course selection and the chosen view of the week plan.
      *
      * @param int $userid
      * @return void
      */
     public static function export_user_preferences(int $userid): void {
-        $courseid = get_user_preferences('block_workplanner_course', null, $userid);
-        if ($courseid !== null) {
-            writer::export_user_preference(
-                'block_workplanner',
-                'block_workplanner_course',
-                $courseid,
-                get_string('privacy:metadata:preference:course', 'block_workplanner')
-            );
+        $preferences = [
+            'block_workplanner_course' => 'privacy:metadata:preference:course',
+            'block_workplanner_view' => 'privacy:metadata:preference:view',
+        ];
+        foreach ($preferences as $name => $description) {
+            $value = get_user_preferences($name, null, $userid);
+            if ($value !== null) {
+                writer::export_user_preference(
+                    'block_workplanner',
+                    $name,
+                    $value,
+                    get_string($description, 'block_workplanner')
+                );
+            }
         }
     }
 
     /**
-     * Returns the user context of a user who has plans.
+     * Returns the user context of a user who has plans or a timetable.
      *
      * @param int $userid
      * @return contextlist
@@ -89,13 +105,14 @@ class provider implements core_userlist_provider, metadata_provider, plugin_prov
                   FROM {context} ctx
                  WHERE ctx.contextlevel = :contextlevel
                    AND ctx.instanceid = :userid
-                   AND EXISTS (SELECT 1 FROM {block_workplanner_plan} p WHERE p.userid = ctx.instanceid)";
+                   AND (EXISTS (SELECT 1 FROM {block_workplanner_plan} p WHERE p.userid = ctx.instanceid)
+                        OR EXISTS (SELECT 1 FROM {block_workplanner_timetable} t WHERE t.userid = ctx.instanceid))";
         $contextlist->add_from_sql($sql, ['contextlevel' => CONTEXT_USER, 'userid' => $userid]);
         return $contextlist;
     }
 
     /**
-     * Adds the owner of a user context to the list when they have plans.
+     * Adds the owner of a user context to the list when they have plans or a timetable.
      *
      * @param userlist $userlist
      * @return void
@@ -107,13 +124,17 @@ class provider implements core_userlist_provider, metadata_provider, plugin_prov
         if (!$context instanceof \context_user) {
             return;
         }
-        if ($DB->record_exists('block_workplanner_plan', ['userid' => $context->instanceid])) {
+        $params = ['userid' => $context->instanceid];
+        if (
+            $DB->record_exists('block_workplanner_plan', $params)
+            || $DB->record_exists('block_workplanner_timetable', $params)
+        ) {
             $userlist->add_user($context->instanceid);
         }
     }
 
     /**
-     * Exports the plans of the user.
+     * Exports the plans and the timetable of the user.
      *
      * @param approved_contextlist $contextlist
      * @return void
@@ -133,21 +154,32 @@ class provider implements core_userlist_provider, metadata_provider, plugin_prov
                     'cmid' => $plan->cmid,
                     'slot' => $plan->slot,
                     'plandate' => $plan->plandate ? transform::date($plan->plandate) : '',
+                    'period' => $plan->period,
                     'timecreated' => transform::datetime($plan->timecreated),
                     'timemodified' => transform::datetime($plan->timemodified),
                 ];
             }
-            if ($plans) {
+            $timetable = [];
+            $slots = $DB->get_records('block_workplanner_timetable', ['userid' => $userid], 'weekday, period');
+            foreach ($slots as $slot) {
+                $timetable[] = (object) [
+                    'weekday' => $slot->weekday,
+                    'period' => $slot->period,
+                    'courseid' => $slot->courseid,
+                    'timemodified' => transform::datetime($slot->timemodified),
+                ];
+            }
+            if ($plans || $timetable) {
                 writer::with_context($context)->export_data(
                     [get_string('pluginname', 'block_workplanner')],
-                    (object) ['plans' => $plans]
+                    (object) ['plans' => $plans, 'timetable' => $timetable]
                 );
             }
         }
     }
 
     /**
-     * Deletes all plans in a context.
+     * Deletes all plans and timetables in a context.
      *
      * @param \context $context
      * @return void
@@ -157,11 +189,12 @@ class provider implements core_userlist_provider, metadata_provider, plugin_prov
 
         if ($context instanceof \context_user) {
             $DB->delete_records('block_workplanner_plan', ['userid' => $context->instanceid]);
+            $DB->delete_records('block_workplanner_timetable', ['userid' => $context->instanceid]);
         }
     }
 
     /**
-     * Deletes the plans of a user.
+     * Deletes the plans and the timetable of a user.
      *
      * @param approved_contextlist $contextlist
      * @return void
@@ -173,12 +206,13 @@ class provider implements core_userlist_provider, metadata_provider, plugin_prov
         foreach ($contextlist->get_contexts() as $context) {
             if ($context instanceof \context_user && (int) $context->instanceid === $userid) {
                 $DB->delete_records('block_workplanner_plan', ['userid' => $userid]);
+                $DB->delete_records('block_workplanner_timetable', ['userid' => $userid]);
             }
         }
     }
 
     /**
-     * Deletes the plans of the listed users in a context.
+     * Deletes the plans and the timetable of the listed users in a context.
      *
      * @param approved_userlist $userlist
      * @return void
@@ -192,6 +226,7 @@ class provider implements core_userlist_provider, metadata_provider, plugin_prov
         }
         if (in_array((int) $context->instanceid, array_map('intval', $userlist->get_userids()), true)) {
             $DB->delete_records('block_workplanner_plan', ['userid' => $context->instanceid]);
+            $DB->delete_records('block_workplanner_timetable', ['userid' => $context->instanceid]);
         }
     }
 }

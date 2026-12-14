@@ -6,9 +6,20 @@ und hilft, die Arbeit einzuteilen.
 - **Meine Aufgaben** in drei Ansichten: *Nach Datum* (überfällig, diese Woche, nächste
   Woche, später), *Lernpfad* (Schritte in Reihenfolge, der nächste Schritt hervorgehoben)
   und *Frei* (Materialien ohne Termin und ohne Lernpfad).
-- **Mein Wochenplan**: sieben Tage mit den Abgabeterminen der Lehrkräfte. Lernende ziehen
-  Aktivitäten auf einen Tag oder nutzen das Menü „Einplanen“, das auch mit der Tastatur
-  und auf Touch-Geräten funktioniert.
+- **Mein Wochenplan** in drei Ansichten:
+  - *Übersicht*: sieben Tage mit den Abgabeterminen der Lehrkräfte.
+  - *Woche mit Stunden*: die Schulwoche als Stundenplan, eine Zeile je Unterrichtsstunde
+    und eine Zeile „Ohne feste Stunde“.
+  - *Tag*: ein Tag mit seinen Unterrichtsstunden und Knöpfen für den vorherigen und
+    nächsten Tag. Ist der Block schmal (z. B. auf dem Handy), zeigt der Planer diese
+    Ansicht automatisch.
+
+  Lernende ziehen Aktivitäten auf einen Tag oder eine Stunde oder nutzen das Menü
+  „Einplanen“, das auch mit der Tastatur und auf Touch-Geräten funktioniert. Die gewählte
+  Ansicht bleibt gespeichert.
+- **Mein Stundenplan**: Lernende tragen ein, welcher ihrer Kurse in welcher Stunde
+  stattfindet. Der Kurs erscheint dann in den Stundenfeldern, und das Menü „Einplanen“
+  einer Aufgabe schlägt die nächsten drei Stunden ihres Kurses vor.
 - **Später erledigen**: ein Ablageort für Aktivitäten ohne festen Tag.
 - **Mein Lernfortschritt** je Kurs, aus dem Aktivitätsabschluss.
 - **Meine Kompetenzen** und **Infos deiner Lehrkräfte**, geliefert von anderen Plugins
@@ -38,6 +49,25 @@ erscheinen nicht; Lehrkräfte sehen ihre eigenen Kurse also nicht als Aufgaben.
    (*Website-Administration > Darstellung > Standard-Dashboard*) und die Dashboards für
    alle Nutzer/innen zurücksetzen, wenn er bei allen erscheinen soll.
 
+## Einstellungen
+
+*Website-Administration > Plugins > Blöcke > Arbeitsplaner > Unterrichtsstunden*: eine
+Stunde je Zeile in der Form `Nummer | Beginn | Ende`, zum Beispiel:
+
+```
+1 | 07:55 | 08:40
+2 | 08:40 | 09:25
+3 | 09:45 | 10:30
+```
+
+Die Stunden gelten von Montag bis Freitag. Voreingestellt sind acht Stunden ab 08:00. Ein
+leeres Feld schaltet die Unterrichtsstunden ab; der Planer bietet dann nur Übersicht und
+Tagesansicht. Eine Einstellung mit fehlerhafter Zeile wird nicht gespeichert, die
+Fehlermeldung nennt die Zeile.
+
+Ein Abgabetermin erscheint in der Stunde, in die seine Uhrzeit fällt; Termine außerhalb
+aller Stunden (z. B. 23:59 Uhr) stehen in der Zeile „Ohne feste Stunde“.
+
 ## Woher die Daten kommen
 
 | Bereich | Quelle |
@@ -59,9 +89,12 @@ erhält `$hook->userid` und `$hook->courseids` und ruft `add_info()`, `add_note(
 
 ## Datenschutz
 
-Gespeichert wird je geplanter Aktivität ein Datensatz: Person, Kurs, Aktivität, Tag oder
-„später“ und Zeitstempel. Export und Löschung sind über die Privacy-API umgesetzt.
-Planungen werden gelöscht, wenn die Aktivität, der Kurs oder die Person gelöscht wird.
+Gespeichert werden je geplanter Aktivität ein Datensatz (Person, Kurs, Aktivität, Tag
+oder „später“, Unterrichtsstunde und Zeitstempel) und der eigene Stundenplan (Person,
+Wochentag, Stunde, Kurs und Zeitstempel). Dazu kommen zwei Nutzereinstellungen: der
+gewählte Kurs und die gewählte Ansicht des Wochenplans. Export und Löschung sind über die
+Privacy-API umgesetzt. Planungen werden gelöscht, wenn die Aktivität, der Kurs oder die
+Person gelöscht wird, Stundenplan-Einträge mit dem Kurs oder der Person.
 
 ## Lizenz
 

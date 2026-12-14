@@ -17,7 +17,9 @@
 namespace block_workplanner\external;
 
 use block_workplanner\local\plan_store;
+use block_workplanner\local\period_grid;
 use block_workplanner\local\planner;
+use block_workplanner\local\timetable_store;
 use core_external\external_api;
 use PHPUnit\Framework\Attributes\CoversClass;
 
@@ -199,5 +201,67 @@ final class get_planner_test extends \advanced_testcase {
 
         $this->expectException(\required_capability_exception::class);
         get_planner::execute(0);
+    }
+
+    /**
+     * The school week and the day view show the timetable course and the plan in its lesson period.
+     *
+     * @return void
+     */
+    public function test_lesson_periods_and_timetable(): void {
+        $this->resetAfterTest();
+        $generator = $this->getDataGenerator();
+        $course = $generator->create_course();
+        $page = $generator->create_module('page', ['course' => $course->id]);
+        $student = $generator->create_and_enrol($course, 'student');
+        $this->setUser($student);
+        // Wednesday; period 3 of the default grid runs from 09:50 to 10:35.
+        $day = make_timestamp(2026, 10, 21, 10, 0);
+        $midnight = usergetmidnight($day);
+        timetable_store::save((int) $student->id, [3 => [3 => (int) $course->id]], [(int) $course->id], period_grid::from_config());
+        set_plan::execute($page->cmid, plan_store::SLOT_DAY, $day, 3);
+        set_user_preference('block_workplanner_view', 'periods');
+
+        $result = external_api::clean_returnvalue(get_planner::execute_returns(), get_planner::execute(0, 0, $day));
+
+        $this->assertTrue($result['isperiods']);
+        $this->assertCount(5, $result['periodweek']['columns']);
+        $this->assertCount(9, $result['periodweek']['rows']);
+        $cells = array_filter(
+            array_merge(...array_column($result['periodweek']['rows'], 'cells')),
+            fn(array $cell): bool => $cell['day'] === $midnight && $cell['period'] === 3
+        );
+        $cell = reset($cells);
+        $this->assertTrue($cell['hascourse']);
+        $this->assertSame([(int) $page->cmid], array_column($cell['entries'], 'cmid'));
+        $this->assertTrue($cell['entries'][0]['hasperiod']);
+
+        $this->assertSame($midnight, $result['dayview']['day']);
+        $slots = array_column($result['dayview']['slots'], null, 'period');
+        $this->assertSame([(int) $page->cmid], array_column($slots[3]['entries'], 'cmid'));
+        $this->assertSame([], $slots[0]['entries']);
+
+        $card = $result['free'][0];
+        $this->assertTrue($card['hassuggestions']);
+        $this->assertSame(3, $card['suggestions'][0]['period']);
+    }
+
+    /**
+     * Without lesson periods the school week view falls back to the overview.
+     *
+     * @return void
+     */
+    public function test_no_periods_falls_back_to_overview(): void {
+        $this->resetAfterTest();
+        set_config('periods', '', 'block_workplanner');
+        $student = $this->getDataGenerator()->create_user();
+        $this->setUser($student);
+        set_user_preference('block_workplanner_view', 'periods');
+
+        $result = external_api::clean_returnvalue(get_planner::execute_returns(), get_planner::execute(0));
+
+        $this->assertFalse($result['hasperiods']);
+        $this->assertTrue($result['isoverview']);
+        $this->assertCount(1, $result['periodweek']['rows']);
     }
 }

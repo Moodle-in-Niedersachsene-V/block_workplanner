@@ -21,7 +21,8 @@ use block_workplanner\event\plan_updated;
 /**
  * Reads and changes the plans a user makes for their activities.
  *
- * A plan puts an activity on a day of the week plan or in the later area. Each user has
+ * A plan puts an activity on a day of the week plan, optionally in one lesson period of
+ * that day, or in the later area. Each user has
  * at most one plan per activity. Every change raises the event plan_updated.
  *
  * @package    block_workplanner
@@ -66,10 +67,12 @@ final class plan_store {
      * @param \cm_info $cm
      * @param string $slot One of the SLOT_* constants.
      * @param int $day Any time on the planned day; only used for SLOT_DAY.
+     * @param int $period Lesson period of the day, 0 for the whole day; only used for SLOT_DAY.
+     *     The caller must have checked that the period exists.
      * @return void
      * @throws \invalid_parameter_exception If the slot is unknown or a day plan has no day.
      */
-    public static function set(int $userid, \cm_info $cm, string $slot, int $day): void {
+    public static function set(int $userid, \cm_info $cm, string $slot, int $day, int $period = 0): void {
         global $DB;
 
         if (!in_array($slot, [self::SLOT_DAY, self::SLOT_LATER, self::SLOT_NONE], true)) {
@@ -92,9 +95,11 @@ final class plan_store {
         }
 
         $plandate = $slot === self::SLOT_DAY ? usergetmidnight($day) : 0;
+        $period = $slot === self::SLOT_DAY ? max(0, $period) : 0;
         if ($existing) {
             $existing->slot = $slot;
             $existing->plandate = $plandate;
+            $existing->period = $period;
             $existing->timemodified = $now;
             $DB->update_record(self::TABLE, $existing);
             $id = (int) $existing->id;
@@ -105,6 +110,7 @@ final class plan_store {
                 'cmid' => $cm->id,
                 'slot' => $slot,
                 'plandate' => $plandate,
+                'period' => $period,
                 'timecreated' => $now,
                 'timemodified' => $now,
             ]);

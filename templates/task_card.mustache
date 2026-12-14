@@ -30,6 +30,7 @@
     * cmid, courseid, name, url, hasurl, iconurl, modtype, coursename, colorindex
     * hasdue, duetext, isoverdue, isdone, isinprogress, islocked
     * isplanned, plantext, candrag, hasnote, note, hascompetencies, competencytext, competencies
+    * hassuggestions, suggestions - Next lessons of the course for the plan menu
 
     Example context (json):
     {
@@ -45,7 +46,8 @@
         "islocked": false, "isplanned": true, "plantext": "Planned: Tue, 20 October", "candrag": true,
         "hasnote": true, "note": "Start with exercise 3.", "hascompetencies": true,
         "competencytext": "2 competencies",
-        "competencies": [{"title": "Calculate with fractions"}, {"title": "Explain a solution in writing"}]
+        "competencies": [{"title": "Calculate with fractions"}, {"title": "Explain a solution in writing"}],
+        "hassuggestions": false, "suggestions": []
     }
 }}
 <div class="block_workplanner-card card mb-1{{#isoverdue}} border-danger{{/isoverdue}}{{#isdone}} block_workplanner-done{{/isdone}}"

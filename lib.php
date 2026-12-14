@@ -26,6 +26,7 @@
  * Declares the user preferences the planner page may change through core_user_set_user_preferences.
  *
  * block_workplanner_course remembers the course chosen in the course selection, 0 for all courses.
+ * block_workplanner_view remembers the view of the week plan: overview, periods or day.
  * Only the user themselves may change it.
  *
  * @return array
@@ -36,6 +37,13 @@ function block_workplanner_user_preferences(): array {
             'type' => PARAM_INT,
             'null' => NULL_NOT_ALLOWED,
             'default' => 0,
+            'permissioncallback' => [core_user::class, 'is_current_user'],
+        ],
+        'block_workplanner_view' => [
+            'type' => PARAM_ALPHA,
+            'null' => NULL_NOT_ALLOWED,
+            'default' => 'overview',
+            'choices' => \block_workplanner\local\planner::VIEWS,
             'permissioncallback' => [core_user::class, 'is_current_user'],
         ],
     ];

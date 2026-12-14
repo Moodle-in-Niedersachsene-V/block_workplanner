@@ -49,6 +49,12 @@ class get_planner extends external_api {
                 0
             ),
             'courseid' => new external_value(PARAM_INT, 'Course to show, 0 for all courses', VALUE_DEFAULT, 0),
+            'day' => new external_value(
+                PARAM_INT,
+                'Any time on the day of the day view, 0 for the default day; it also chooses the week',
+                VALUE_DEFAULT,
+                0
+            ),
         ]);
     }
 
@@ -57,22 +63,24 @@ class get_planner extends external_api {
      *
      * @param int $weekstart Any time within the week to show, 0 for the current week.
      * @param int $courseid Course to show, 0 for all courses.
+     * @param int $day Any time on the day of the day view, 0 for the default day.
      * @return array
      */
-    public static function execute(int $weekstart = 0, int $courseid = 0): array {
+    public static function execute(int $weekstart = 0, int $courseid = 0, int $day = 0): array {
         global $USER;
 
         $params = self::validate_parameters(self::execute_parameters(), [
             'weekstart' => $weekstart,
             'courseid' => $courseid,
+            'day' => $day,
         ]);
         $context = \context_user::instance($USER->id);
         self::validate_context($context);
         require_capability('block/workplanner:view', $context);
 
         $now = time();
-        $week = week::containing($params['weekstart'] > 0 ? $params['weekstart'] : $now);
-        return (new planner((int) $USER->id, $now))->export($week, $params['courseid']);
+        $reference = $params['day'] > 0 ? $params['day'] : ($params['weekstart'] > 0 ? $params['weekstart'] : $now);
+        return (new planner((int) $USER->id, $now))->export(week::containing($reference), $params['courseid'], $params['day']);
     }
 
     /**
@@ -103,6 +111,36 @@ class get_planner extends external_api {
                 'hasentries' => new external_value(PARAM_BOOL, 'Whether the day has entries'),
                 'entries' => new external_multiple_structure(self::entry_structure()),
             ])),
+            'view' => new external_value(PARAM_ALPHA, 'View of the week plan the user chose: overview, periods or day'),
+            'isoverview' => new external_value(PARAM_BOOL, 'Whether the overview of seven days is shown'),
+            'isperiods' => new external_value(PARAM_BOOL, 'Whether the school week with lesson periods is shown'),
+            'isday' => new external_value(PARAM_BOOL, 'Whether the day view is shown'),
+            'hasperiods' => new external_value(PARAM_BOOL, 'Whether the site has lesson periods'),
+            'periodweek' => new external_single_structure([
+                'columns' => new external_multiple_structure(new external_single_structure([
+                    'day' => new external_value(PARAM_INT, 'Midnight of the school day'),
+                    'weekday' => new external_value(PARAM_TEXT, 'Short weekday name'),
+                    'datetext' => new external_value(PARAM_TEXT, 'Date of the day'),
+                    'istoday' => new external_value(PARAM_BOOL, 'Whether the day is today'),
+                ])),
+                'rows' => new external_multiple_structure(new external_single_structure(self::heading_fields() + [
+                    'cells' => new external_multiple_structure(new external_single_structure([
+                        'day' => new external_value(PARAM_INT, 'Midnight of the day'),
+                        'istoday' => new external_value(PARAM_BOOL, 'Whether the day is today'),
+                    ] + self::slot_fields())),
+                ])),
+            ]),
+            'dayview' => new external_single_structure([
+                'day' => new external_value(PARAM_INT, 'Midnight of the shown day'),
+                'label' => new external_value(PARAM_TEXT, 'Weekday and date'),
+                'istoday' => new external_value(PARAM_BOOL, 'Whether the day is today'),
+                'prevday' => new external_value(PARAM_INT, 'Midnight of the day before'),
+                'nextday' => new external_value(PARAM_INT, 'Midnight of the day after'),
+                'today' => new external_value(PARAM_INT, 'Midnight of today'),
+                'slots' => new external_multiple_structure(new external_single_structure(
+                    self::heading_fields() + self::slot_fields()
+                )),
+            ]),
             'hasinfos' => new external_value(PARAM_BOOL, 'Whether there is teacher information'),
             'infos' => new external_multiple_structure(new external_single_structure([
                 'coursename' => new external_value(PARAM_TEXT, 'Course name'),
@@ -194,7 +232,42 @@ class get_planner extends external_api {
             'competencies' => new external_multiple_structure(new external_single_structure([
                 'title' => new external_value(PARAM_TEXT, 'Title of the competency'),
             ])),
+            'hassuggestions' => new external_value(PARAM_BOOL, 'Whether upcoming lessons of the course are suggested'),
+            'suggestions' => new external_multiple_structure(new external_single_structure([
+                'day' => new external_value(PARAM_INT, 'Midnight of the day of the lesson'),
+                'period' => new external_value(PARAM_INT, 'Lesson period'),
+                'label' => new external_value(PARAM_TEXT, 'Day, period and course as text'),
+            ])),
         ]);
+    }
+
+    /**
+     * Describes the heading of a lesson period row.
+     *
+     * @return array
+     */
+    private static function heading_fields(): array {
+        return [
+            'label' => new external_value(PARAM_TEXT, 'Name of the lesson period, or the label of the rest of the day'),
+            'timetext' => new external_value(PARAM_TEXT, 'Time span of the lesson period, empty for the rest of the day'),
+            'isnoperiod' => new external_value(PARAM_BOOL, 'Whether the row holds entries outside all lesson periods'),
+        ];
+    }
+
+    /**
+     * Describes one lesson period of a day: the course of the timetable and the entries.
+     *
+     * @return array
+     */
+    private static function slot_fields(): array {
+        return [
+            'period' => new external_value(PARAM_INT, 'Lesson period, 0 for the rest of the day'),
+            'hascourse' => new external_value(PARAM_BOOL, 'Whether the user entered a course for this period'),
+            'coursename' => new external_value(PARAM_TEXT, 'Course of the timetable'),
+            'colorindex' => new external_value(PARAM_INT, 'Colour index of the course'),
+            'hasentries' => new external_value(PARAM_BOOL, 'Whether the period has entries'),
+            'entries' => new external_multiple_structure(self::entry_structure()),
+        ];
     }
 
     /**
@@ -213,6 +286,8 @@ class get_planner extends external_api {
             'colorindex' => new external_value(PARAM_INT, 'Colour index of the course'),
             'isdeadline' => new external_value(PARAM_BOOL, 'True for a teacher deadline, false for a plan of the user'),
             'deadlinetext' => new external_value(PARAM_TEXT, 'Time of the deadline as text'),
+            'hasperiod' => new external_value(PARAM_BOOL, 'Whether the plan is for a lesson period'),
+            'periodtext' => new external_value(PARAM_TEXT, 'Lesson period of the plan as short text'),
             'isdone' => new external_value(PARAM_BOOL, 'Whether the activity is finished'),
             'candrag' => new external_value(PARAM_BOOL, 'Whether the user can move the entry'),
         ]);

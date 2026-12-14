@@ -21,6 +21,11 @@ use block_workplanner\hook\extend_planner;
 /**
  * Builds the work planner of one user: tasks, learning paths, week plan, progress and competencies.
  *
+ * The week plan comes in three views: the overview of seven days, the school week with one
+ * row per lesson period, and a single day with its lesson periods. The lesson periods are
+ * set by the site administration (period_grid); each user can enter which of their courses
+ * takes place in which period (timetable_store).
+ *
  * The planner reads only core data (enrolments, access restrictions, activity dates,
  * completion) and the user's own plans. Other plugins add teacher information, notes and
  * competencies through the hook extend_planner. The result is the template context of
@@ -44,11 +49,26 @@ final class planner {
     /** @var int Maximum number of teacher information entries shown. */
     private const MAX_INFOS = 10;
 
+    /** @var string[] Views of the week plan; the first is the default. */
+    public const VIEWS = ['overview', 'periods', 'day'];
+
+    /** @var int Number of upcoming lessons the plan menu suggests per course. */
+    private const MAX_SUGGESTIONS = 3;
+
+    /** @var int Number of days searched for upcoming lessons. */
+    private const SUGGESTION_DAYS = 14;
+
     /** @var int User whose planner is built. */
     private int $userid;
 
     /** @var int Current time; the reference for overdue tasks and the current week. */
     private int $now;
+
+    /** @var period_grid Lesson periods of the school. */
+    private period_grid $grid;
+
+    /** @var array Upcoming lessons by course id, suggested in the plan menu of each task. */
+    private array $nextlessons = [];
 
     /**
      * Creates the planner of a user.
@@ -59,6 +79,7 @@ final class planner {
     public function __construct(int $userid, int $now) {
         $this->userid = $userid;
         $this->now = $now;
+        $this->grid = period_grid::from_config();
     }
 
     /**
@@ -67,11 +88,15 @@ final class planner {
      * A course id of 0 shows all courses. A course that is not part of the user's planner
      * (for example a stored choice after the user left the course) also shows all courses.
      *
+     * The day view shows the given day when it lies within the week, otherwise today in the
+     * current week and the first school day in any other week.
+     *
      * @param week $week Week shown in the week plan.
      * @param int $courseid Course to show, 0 for all courses.
+     * @param int $day Any time on the day shown in the day view, 0 for the default day.
      * @return array Template context, structure as in external\get_planner::execute_returns().
      */
-    public function export(week $week, int $courseid = 0): array {
+    public function export(week $week, int $courseid = 0, int $day = 0): array {
         global $CFG;
         require_once($CFG->dirroot . '/course/lib.php');
         require_once($CFG->libdir . '/completionlib.php');
@@ -90,9 +115,11 @@ final class planner {
         $infos = [];
         $courseoptions = [];
         $colours = [];
+        $courseinfo = [];
         $colour = 0;
         foreach ($allcourses as $course) {
             $colours[(int) $course->id] = $colour;
+            $courseinfo[(int) $course->id] = ['name' => $this->course_name($course), 'colorindex' => $colour];
             $courseoptions[] = [
                 'id' => (int) $course->id,
                 'name' => $this->course_name($course),
@@ -100,6 +127,9 @@ final class planner {
             ];
             $colour = ($colour + 1) % self::COLOURS;
         }
+
+        $timetable = timetable_store::get_for_user($this->userid);
+        $this->nextlessons = $this->find_next_lessons($timetable, $courseinfo);
 
         foreach ($courses as $course) {
             $coursename = $this->course_name($course);
@@ -134,6 +164,9 @@ final class planner {
         $free = $this->export_free($items);
         $later = $this->export_later($items);
         $competencies = $this->export_competencies($items);
+        $placed = $this->place_entries($week, $items);
+        $hasperiods = !empty($this->grid->get_numbers());
+        $view = $this->get_view($hasperiods);
 
         return [
             'courseid' => $courseid,
@@ -144,7 +177,14 @@ final class planner {
             'nextweek' => $week->next()->get_start(),
             'thisweek' => week::containing($this->now)->get_start(),
             'isthisweek' => $week->contains($this->now),
-            'days' => $this->export_days($week, $items),
+            'days' => $this->export_days($week, $placed),
+            'view' => $view,
+            'isoverview' => $view === 'overview',
+            'isperiods' => $view === 'periods',
+            'isday' => $view === 'day',
+            'hasperiods' => $hasperiods,
+            'periodweek' => $this->export_period_week($week, $placed, $timetable, $courseinfo),
+            'dayview' => $this->export_day($this->choose_day($week, $day), $placed, $timetable, $courseinfo),
             'hasinfos' => !empty($infos),
             'infos' => $infos,
             'hasdated' => !empty($dated),
@@ -161,6 +201,33 @@ final class planner {
             'competencysummary' => $this->competency_summary($competencies),
             'competencies' => $competencies,
         ];
+    }
+
+    /**
+     * Returns the courses of the planner as options, for example for the timetable.
+     *
+     * @return array Formatted course names keyed by course id.
+     */
+    public function get_course_options(): array {
+        $options = [];
+        foreach ($this->get_courses() as $course) {
+            $options[(int) $course->id] = $this->course_name($course);
+        }
+        return $options;
+    }
+
+    /**
+     * Returns the view of the week plan the user chose last.
+     *
+     * @param bool $hasperiods Whether the site has lesson periods.
+     * @return string One of VIEWS.
+     */
+    private function get_view(bool $hasperiods): string {
+        $view = (string) get_user_preferences('block_workplanner_view', self::VIEWS[0], $this->userid);
+        if (!in_array($view, self::VIEWS, true) || ($view === 'periods' && !$hasperiods)) {
+            return self::VIEWS[0];
+        }
+        return $view;
     }
 
     /**
@@ -471,43 +538,297 @@ final class planner {
     }
 
     /**
-     * Exports the seven days of the week plan with deadlines and the user's plans.
+     * Places the deadlines and the user's day plans of a week on their day and lesson period.
+     *
+     * A deadline lies in the lesson period that contains its time, otherwise outside all
+     * periods. Deadlines come before plans.
      *
      * @param week $week
      * @param array $items Activities by course module id.
+     * @return array List of entries with keys time, period and entry.
+     */
+    private function place_entries(week $week, array $items): array {
+        $placed = [];
+        foreach ($items as $item) {
+            if ($week->contains($item['due'])) {
+                $placed[] = [
+                    'time' => $item['due'],
+                    'period' => $this->grid->find($this->minutes($item['due'])),
+                    'entry' => $this->export_entry($item, true),
+                ];
+            }
+        }
+        foreach ($items as $item) {
+            $plan = $item['plan'];
+            if ($plan && $plan->slot === plan_store::SLOT_DAY && $week->contains((int) $plan->plandate)) {
+                $placed[] = [
+                    'time' => (int) $plan->plandate,
+                    'period' => $this->plan_period($plan),
+                    'entry' => $this->export_entry($item, false),
+                ];
+            }
+        }
+        return $placed;
+    }
+
+    /**
+     * Returns the entries placed on a day, optionally only those in one lesson period.
+     *
+     * @param array $placed Result of place_entries().
+     * @param int $day Midnight of the day.
+     * @param int $end Midnight of the next day.
+     * @param int|null $period Lesson period, 0 for entries outside all periods, null for all entries.
+     * @return array Exported entries.
+     */
+    private function entries_on(array $placed, int $day, int $end, ?int $period = null): array {
+        $entries = [];
+        foreach ($placed as $place) {
+            if ($place['time'] >= $day && $place['time'] < $end && ($period === null || $place['period'] === $period)) {
+                $entries[] = $place['entry'];
+            }
+        }
+        return $entries;
+    }
+
+    /**
+     * Exports the seven days of the week plan with deadlines and the user's plans.
+     *
+     * @param week $week
+     * @param array $placed Result of place_entries().
      * @return array
      */
-    private function export_days(week $week, array $items): array {
+    private function export_days(week $week, array $placed): array {
         $days = $week->get_days();
         $today = usergetmidnight($this->now);
-        $timezone = \core_date::get_user_timezone_object();
         $result = [];
         foreach ($days as $index => $day) {
-            $end = $days[$index + 1] ?? $week->get_end();
-            $entries = [];
-            foreach ($items as $item) {
-                if ($item['due'] >= $day && $item['due'] < $end) {
-                    $entries[] = $this->export_entry($item, true);
-                }
-            }
-            foreach ($items as $item) {
-                $plan = $item['plan'];
-                if ($plan && $plan->slot === plan_store::SLOT_DAY && $plan->plandate >= $day && $plan->plandate < $end) {
-                    $entries[] = $this->export_entry($item, false);
-                }
-            }
-            $weekday = (int) (new \DateTimeImmutable('@' . $day))->setTimezone($timezone)->format('w');
+            $entries = $this->entries_on($placed, $day, $days[$index + 1] ?? $week->get_end());
+            $weekday = $this->weekday($day);
             $result[] = [
                 'day' => $day,
                 'weekday' => userdate($day, '%a'),
                 'datetext' => userdate($day, get_string('strftimedateshort', 'langconfig')),
                 'istoday' => $day === $today,
-                'isweekend' => $weekday === 0 || $weekday === 6,
+                'isweekend' => $weekday > 5,
                 'hasentries' => !empty($entries),
                 'entries' => $entries,
             ];
         }
         return $result;
+    }
+
+    /**
+     * Exports the school days of the week with one row per lesson period and a row for the rest of the day.
+     *
+     * Each cell shows the course of the user's timetable and the entries of that period.
+     *
+     * @param week $week
+     * @param array $placed Result of place_entries().
+     * @param array $timetable The user's timetable as [weekday][period] => courseid.
+     * @param array $courseinfo Name and colour index of the planner courses by id.
+     * @return array Keys columns (the school days) and rows.
+     */
+    private function export_period_week(week $week, array $placed, array $timetable, array $courseinfo): array {
+        $days = $week->get_days();
+        $today = usergetmidnight($this->now);
+        $columns = [];
+        foreach ($days as $index => $day) {
+            if (in_array($this->weekday($day), period_grid::SCHOOLDAYS, true)) {
+                $columns[] = ['day' => $day, 'end' => $days[$index + 1] ?? $week->get_end()];
+            }
+        }
+
+        $rows = [];
+        foreach (array_merge($this->grid->get_numbers(), [0]) as $period) {
+            $cells = [];
+            foreach ($columns as $column) {
+                $cells[] = ['day' => $column['day'], 'istoday' => $column['day'] === $today]
+                    + $this->export_slot($placed, $column['day'], $column['end'], $period, $timetable, $courseinfo);
+            }
+            $rows[] = $this->period_heading($period) + ['cells' => $cells];
+        }
+
+        return [
+            'columns' => array_map(fn(array $column): array => [
+                'day' => $column['day'],
+                'weekday' => userdate($column['day'], '%a'),
+                'datetext' => userdate($column['day'], get_string('strftimedateshort', 'langconfig')),
+                'istoday' => $column['day'] === $today,
+            ], $columns),
+            'rows' => $rows,
+        ];
+    }
+
+    /**
+     * Exports one day with its lesson periods and a slot for the rest of the day.
+     *
+     * Days without lessons (Saturday and Sunday) have only the slot for the whole day.
+     *
+     * @param int $day Midnight of the day.
+     * @param array $placed Result of place_entries().
+     * @param array $timetable The user's timetable as [weekday][period] => courseid.
+     * @param array $courseinfo Name and colour index of the planner courses by id.
+     * @return array
+     */
+    private function export_day(int $day, array $placed, array $timetable, array $courseinfo): array {
+        // Noon of the neighbouring day is safe across daylight saving changes.
+        $next = usergetmidnight($day + DAYSECS + 12 * HOURSECS);
+        $previous = usergetmidnight($day - 12 * HOURSECS);
+        $today = usergetmidnight($this->now);
+        $periods = in_array($this->weekday($day), period_grid::SCHOOLDAYS, true) ? $this->grid->get_numbers() : [];
+
+        $slots = [];
+        foreach (array_merge($periods, [0]) as $period) {
+            $slots[] = $this->period_heading($period) + $this->export_slot($placed, $day, $next, $period, $timetable, $courseinfo);
+        }
+
+        return [
+            'day' => $day,
+            'label' => userdate($day, get_string('strftimedaydate', 'langconfig')),
+            'istoday' => $day === $today,
+            'prevday' => $previous,
+            'nextday' => $next,
+            'today' => $today,
+            'slots' => $slots,
+        ];
+    }
+
+    /**
+     * Exports one lesson period of a day: the course of the timetable and the entries.
+     *
+     * @param array $placed Result of place_entries().
+     * @param int $day Midnight of the day.
+     * @param int $end Midnight of the next day.
+     * @param int $period Lesson period, 0 for the rest of the day.
+     * @param array $timetable The user's timetable as [weekday][period] => courseid.
+     * @param array $courseinfo Name and colour index of the planner courses by id.
+     * @return array
+     */
+    private function export_slot(array $placed, int $day, int $end, int $period, array $timetable, array $courseinfo): array {
+        $entries = $this->entries_on($placed, $day, $end, $period);
+        $courseid = $period > 0 ? ($timetable[$this->weekday($day)][$period] ?? 0) : 0;
+        $course = $courseinfo[$courseid] ?? null;
+        return [
+            'period' => $period,
+            'hascourse' => $course !== null,
+            'coursename' => $course['name'] ?? '',
+            'colorindex' => $course['colorindex'] ?? 0,
+            'hasentries' => !empty($entries),
+            'entries' => $entries,
+        ];
+    }
+
+    /**
+     * Returns the heading of a lesson period row.
+     *
+     * @param int $period Lesson period, 0 for the rest of the day.
+     * @return array Keys label, timetext and isnoperiod.
+     */
+    private function period_heading(int $period): array {
+        return [
+            'label' => $period > 0
+                ? get_string('periodname', 'block_workplanner', $period)
+                : get_string('noperiod', 'block_workplanner'),
+            'timetext' => $period > 0 ? $this->grid->get_timetext($period) : '',
+            'isnoperiod' => $period === 0,
+        ];
+    }
+
+    /**
+     * Chooses the day of the day view.
+     *
+     * @param week $week Shown week.
+     * @param int $day Requested day, 0 for the default.
+     * @return int Midnight of the day.
+     */
+    private function choose_day(week $week, int $day): int {
+        if ($day > 0 && $week->contains($day)) {
+            return usergetmidnight($day);
+        }
+        if ($week->contains($this->now)) {
+            return usergetmidnight($this->now);
+        }
+        foreach ($week->get_days() as $candidate) {
+            if (in_array($this->weekday($candidate), period_grid::SCHOOLDAYS, true)) {
+                return $candidate;
+            }
+        }
+        return $week->get_start();
+    }
+
+    /**
+     * Finds the next lessons of each course in the user's timetable.
+     *
+     * Lessons of today count until their period has ended.
+     *
+     * @param array $timetable The user's timetable as [weekday][period] => courseid.
+     * @param array $courseinfo Name and colour index of the planner courses by id.
+     * @return array Lists of day, period and label by course id.
+     */
+    private function find_next_lessons(array $timetable, array $courseinfo): array {
+        if (!$timetable) {
+            return [];
+        }
+        $today = (new \DateTimeImmutable('@' . $this->now))
+            ->setTimezone(\core_date::get_user_timezone_object())
+            ->setTime(0, 0);
+        $minutes = $this->minutes($this->now);
+        $lessons = [];
+        for ($offset = 0; $offset < self::SUGGESTION_DAYS; $offset++) {
+            $date = $today->modify('+' . $offset . ' days');
+            $periods = $timetable[(int) $date->format('N')] ?? [];
+            ksort($periods);
+            foreach ($periods as $period => $courseid) {
+                $full = count($lessons[$courseid] ?? []) >= self::MAX_SUGGESTIONS;
+                $ended = $offset === 0 && $this->grid->has_ended($period, $minutes);
+                if ($full || $ended || !isset($courseinfo[$courseid]) || !$this->grid->has($period)) {
+                    continue;
+                }
+                $day = $date->getTimestamp();
+                $lessons[$courseid][] = [
+                    'day' => $day,
+                    'period' => $period,
+                    'label' => get_string('lessonsuggestion', 'block_workplanner', (object) [
+                        'day' => $this->short_date($day),
+                        'period' => get_string('periodname', 'block_workplanner', $period),
+                        'course' => $courseinfo[$courseid]['name'],
+                    ]),
+                ];
+            }
+        }
+        return $lessons;
+    }
+
+    /**
+     * Returns the lesson period of a day plan, 0 when it has none or the period no longer exists.
+     *
+     * @param \stdClass $plan
+     * @return int
+     */
+    private function plan_period(\stdClass $plan): int {
+        $period = (int) ($plan->period ?? 0);
+        return $this->grid->has($period) ? $period : 0;
+    }
+
+    /**
+     * Returns the ISO weekday of a point in time in the user's time zone, 1 = Monday to 7 = Sunday.
+     *
+     * @param int $time
+     * @return int
+     */
+    private function weekday(int $time): int {
+        return (int) (new \DateTimeImmutable('@' . $time))->setTimezone(\core_date::get_user_timezone_object())->format('N');
+    }
+
+    /**
+     * Returns the time of day of a point in time in the user's time zone, in minutes after midnight.
+     *
+     * @param int $time
+     * @return int
+     */
+    private function minutes(int $time): int {
+        $date = (new \DateTimeImmutable('@' . $time))->setTimezone(\core_date::get_user_timezone_object());
+        return (int) $date->format('G') * 60 + (int) $date->format('i');
     }
 
     /**
@@ -587,7 +908,12 @@ final class planner {
     private function export_card(array $item): array {
         $plan = $item['plan'];
         $plantext = '';
-        if ($plan && $plan->slot === plan_store::SLOT_DAY) {
+        if ($plan && $plan->slot === plan_store::SLOT_DAY && $this->plan_period($plan) > 0) {
+            $plantext = get_string('plannedforperiod', 'block_workplanner', (object) [
+                'day' => $this->short_date((int) $plan->plandate),
+                'period' => get_string('periodname', 'block_workplanner', $this->plan_period($plan)),
+            ]);
+        } else if ($plan && $plan->slot === plan_store::SLOT_DAY) {
             $plantext = get_string('plannedfor', 'block_workplanner', $this->short_date((int) $plan->plandate));
         } else if ($plan && $plan->slot === plan_store::SLOT_LATER) {
             $plantext = get_string('plannedlater', 'block_workplanner');
@@ -599,6 +925,7 @@ final class planner {
         }
 
         $count = count($competencies);
+        $suggestions = $item['isdone'] ? [] : ($this->nextlessons[$item['courseid']] ?? []);
         return [
             'cmid' => $item['cmid'],
             'courseid' => $item['courseid'],
@@ -625,6 +952,8 @@ final class planner {
                 ? get_string('competencycountone', 'block_workplanner')
                 : get_string('competencycount', 'block_workplanner', $count),
             'competencies' => $competencies,
+            'hassuggestions' => !empty($suggestions),
+            'suggestions' => $suggestions,
         ];
     }
 
@@ -636,6 +965,7 @@ final class planner {
      * @return array
      */
     private function export_entry(array $item, bool $isdeadline): array {
+        $period = !$isdeadline && $item['plan'] ? $this->plan_period($item['plan']) : 0;
         return [
             'cmid' => $item['cmid'],
             'courseid' => $item['courseid'],
@@ -648,6 +978,8 @@ final class planner {
             'deadlinetext' => $isdeadline
                 ? get_string('deadlineat', 'block_workplanner', userdate($item['due'], get_string('strftimetime', 'langconfig')))
                 : '',
+            'hasperiod' => $period > 0,
+            'periodtext' => $period > 0 ? get_string('periodshort', 'block_workplanner', $period) : '',
             'isdone' => $item['isdone'],
             'candrag' => !$isdeadline && !$item['isdone'],
         ];

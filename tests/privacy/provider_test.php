@@ -117,4 +117,33 @@ final class provider_test extends \core_privacy\tests\provider_testcase {
 
         $this->assertSame(0, $DB->count_records('block_workplanner_plan'));
     }
+
+    /**
+     * The timetable is exported with the plans and deleted with them.
+     *
+     * @return void
+     */
+    public function test_timetable_export_and_delete(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $course = $this->getDataGenerator()->create_course();
+        $user = $this->getDataGenerator()->create_user();
+        $context = \context_user::instance($user->id);
+        \block_workplanner\local\timetable_store::save(
+            (int) $user->id,
+            [2 => [4 => (int) $course->id]],
+            [(int) $course->id],
+            \block_workplanner\local\period_grid::from_config()
+        );
+
+        $contextids = provider::get_contexts_for_userid($user->id)->get_contextids();
+        $this->assertSame([(int) $context->id], array_map('intval', $contextids));
+        provider::export_user_data(new approved_contextlist($user, 'block_workplanner', [$context->id]));
+        $data = writer::with_context($context)->get_data([get_string('pluginname', 'block_workplanner')]);
+        $this->assertCount(1, $data->timetable);
+        $this->assertEquals(4, $data->timetable[0]->period);
+
+        provider::delete_data_for_user(new approved_contextlist($user, 'block_workplanner', [$context->id]));
+        $this->assertFalse($DB->record_exists('block_workplanner_timetable', ['userid' => $user->id]));
+    }
 }

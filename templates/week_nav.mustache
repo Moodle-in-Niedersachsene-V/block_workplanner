@@ -1,0 +1,47 @@
+{{!
+    This file is part of Moodle - https://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+}}
+{{!
+    @template block_workplanner/week_nav
+
+    Navigation between weeks, used by the overview and the school week with lesson periods.
+
+    Data attributes required for JS:
+    * data-action="week" with data-weekstart on the navigation buttons
+
+    Context variables required for this template:
+    * weeklabel, prevweek, nextweek, thisweek, isthisweek
+
+    Example context (json):
+    {
+        "weeklabel": "19 October – 25 October 2026",
+        "prevweek": 1792188000, "nextweek": 1793397600, "thisweek": 1792792800, "isthisweek": false
+    }
+}}
+<div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+    <button type="button" class="btn btn-sm btn-outline-secondary" data-action="week" data-weekstart="{{prevweek}}">
+        {{#pix}}t/left, core, {{#str}}previousweek, block_workplanner{{/str}}{{/pix}}
+    </button>
+    <span class="fw-bold">{{weeklabel}}</span>
+    <button type="button" class="btn btn-sm btn-outline-secondary" data-action="week" data-weekstart="{{nextweek}}">
+        {{#pix}}t/right, core, {{#str}}nextweek, block_workplanner{{/str}}{{/pix}}
+    </button>
+    {{^isthisweek}}
+    <button type="button" class="btn btn-sm btn-outline-secondary" data-action="week" data-weekstart="{{thisweek}}">
+        {{#str}}today, block_workplanner{{/str}}
+    </button>
+    {{/isthisweek}}
+</div>

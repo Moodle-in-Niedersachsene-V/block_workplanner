@@ -19,9 +19,9 @@
  *
  * The planner only shows and stores data of the user who looks at it, so the
  * view and plan capabilities live in the user context. A user's own plan holds
- * no free text and touches nobody else's data, which is why "plan" and
- * "myaddinstance" carry no risk flag (Semgrep rule moodle-capability-ohne-riskbitmask
- * reviewed: none of RISK_XSS, RISK_SPAM or RISK_PERSONAL applies).
+ * no free text and touches nobody else's data, so none of RISK_XSS, RISK_SPAM or
+ * RISK_PERSONAL applies to "plan" and "myaddinstance". Their riskbitmask is set to 0
+ * on purpose to state this (Semgrep rule moodle-capability-ohne-riskbitmask).
  *
  * Semgrep rule moodle-capability-ohne-archetypes reports "addinstance" and "myaddinstance"
  * because of the extra key clonepermissionsfrom; both have archetypes.
@@ -44,6 +44,7 @@ $capabilities = [
         'clonepermissionsfrom' => 'moodle/site:manageblocks',
     ],
     'block/workplanner:myaddinstance' => [
+        'riskbitmask' => 0,
         'captype' => 'write',
         'contextlevel' => CONTEXT_SYSTEM,
         'archetypes' => [
@@ -52,6 +53,7 @@ $capabilities = [
         'clonepermissionsfrom' => 'moodle/my:manageblocks',
     ],
     'block/workplanner:plan' => [
+        'riskbitmask' => 0,
         'captype' => 'write',
         'contextlevel' => CONTEXT_USER,
         'archetypes' => [

@@ -17,20 +17,23 @@
 {{!
     @template block_workplanner/plan_menu
 
-    Menu to plan an activity without dragging: a day of the shown week, the later area,
-    or removing the plan. It works with the keyboard and on touch screens.
+    Menu to plan an activity without dragging: one of the next lessons of its course from
+    the user's timetable, a day of the shown week, the later area, or removing the plan.
+    It works with the keyboard and on touch screens.
 
     Data attributes required for JS:
-    * data-action="plan" with data-cmid, data-slot and data-day on each menu item
+    * data-action="plan" with data-cmid, data-slot, data-day and data-period on each menu item
 
     Context variables required for this template:
     * cmid, name - The activity
     * isplanned - Whether the activity is planned already
+    * hassuggestions, suggestions - Next lessons of the course with day, period and label
     * days - Days of the shown week (from the parent context) with day, weekday and datetext
 
     Example context (json):
     {
-        "cmid": 12, "name": "Fractions practice", "isplanned": true,
+        "cmid": 12, "name": "Fractions practice", "isplanned": true, "hassuggestions": true,
+        "suggestions": [{"day": 1792879200, "period": 3, "label": "Tue, 20 October, period 3 (Maths 7b)"}],
         "days": [
             {"day": 1792792800, "weekday": "Mon", "datetext": "19 October"},
             {"day": 1792879200, "weekday": "Tue", "datetext": "20 October"}
@@ -43,22 +46,36 @@
         {{#pix}}i/calendar, core{{/pix}}<span class="visually-hidden">{{#str}}planactivity, block_workplanner, {{name}}{{/str}}</span>
     </button>
     <ul class="dropdown-menu dropdown-menu-end">
+        {{#hassuggestions}}
+        <li><h6 class="dropdown-header">{{#str}}nextlessons, block_workplanner{{/str}}</h6></li>
+        {{#suggestions}}
+        <li>
+            <button type="button" class="dropdown-item" data-action="plan" data-cmid="{{cmid}}" data-slot="day" data-day="{{day}}"
+                data-period="{{period}}">
+                {{label}}
+            </button>
+        </li>
+        {{/suggestions}}
+        <li><hr class="dropdown-divider"></li>
+        <li><h6 class="dropdown-header">{{#str}}wholeday, block_workplanner{{/str}}</h6></li>
+        {{/hassuggestions}}
         {{#days}}
         <li>
-            <button type="button" class="dropdown-item" data-action="plan" data-cmid="{{cmid}}" data-slot="day" data-day="{{day}}">
+            <button type="button" class="dropdown-item" data-action="plan" data-cmid="{{cmid}}" data-slot="day" data-day="{{day}}"
+                data-period="0">
                 {{weekday}}, {{datetext}}
             </button>
         </li>
         {{/days}}
         <li><hr class="dropdown-divider"></li>
         <li>
-            <button type="button" class="dropdown-item" data-action="plan" data-cmid="{{cmid}}" data-slot="later" data-day="0">
+            <button type="button" class="dropdown-item" data-action="plan" data-cmid="{{cmid}}" data-slot="later" data-day="0" data-period="0">
                 {{#str}}later, block_workplanner{{/str}}
             </button>
         </li>
         {{#isplanned}}
         <li>
-            <button type="button" class="dropdown-item" data-action="plan" data-cmid="{{cmid}}" data-slot="none" data-day="0">
+            <button type="button" class="dropdown-item" data-action="plan" data-cmid="{{cmid}}" data-slot="none" data-day="0" data-period="0">
                 {{#str}}removeplan, block_workplanner{{/str}}
             </button>
         </li>

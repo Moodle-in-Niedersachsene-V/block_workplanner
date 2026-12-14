@@ -16,13 +16,14 @@
 
 namespace block_workplanner\external;
 
+use block_workplanner\local\period_grid;
 use block_workplanner\local\plan_store;
 use core_external\external_api;
 use core_external\external_function_parameters;
 use core_external\external_value;
 
 /**
- * Plans an activity of the current user for a day, moves it to the later area or removes the plan.
+ * Plans an activity of the current user for a day or a lesson period, moves it to the later area or removes the plan.
  *
  * @package    block_workplanner
  * @copyright  2026 Moodle in Niedersachsen e. V.
@@ -39,6 +40,12 @@ class set_plan extends external_api {
             'cmid' => new external_value(PARAM_INT, 'Course module id of the activity'),
             'slot' => new external_value(PARAM_ALPHA, 'day, later or none (removes the plan)'),
             'day' => new external_value(PARAM_INT, 'Any time on the planned day, only for slot day', VALUE_DEFAULT, 0),
+            'period' => new external_value(
+                PARAM_INT,
+                'Lesson period of the day from the site\'s period grid, 0 for the whole day; only for slot day',
+                VALUE_DEFAULT,
+                0
+            ),
         ]);
     }
 
@@ -48,16 +55,19 @@ class set_plan extends external_api {
      * @param int $cmid
      * @param string $slot
      * @param int $day
+     * @param int $period
      * @return null
      * @throws \moodle_exception If the user cannot see the activity.
+     * @throws \invalid_parameter_exception If the lesson period does not exist.
      */
-    public static function execute(int $cmid, string $slot, int $day = 0) {
+    public static function execute(int $cmid, string $slot, int $day = 0, int $period = 0) {
         global $USER;
 
         $params = self::validate_parameters(self::execute_parameters(), [
             'cmid' => $cmid,
             'slot' => $slot,
             'day' => $day,
+            'period' => $period,
         ]);
         $context = \context_user::instance($USER->id);
         self::validate_context($context);
@@ -68,7 +78,12 @@ class set_plan extends external_api {
             throw new \moodle_exception('activitynotavailable', 'block_workplanner');
         }
 
-        plan_store::set((int) $USER->id, $cm, $params['slot'], $params['day']);
+        $period = $params['slot'] === plan_store::SLOT_DAY ? $params['period'] : 0;
+        if ($period !== 0 && !period_grid::from_config()->has($period)) {
+            throw new \invalid_parameter_exception('Unknown lesson period: ' . $period);
+        }
+
+        plan_store::set((int) $USER->id, $cm, $params['slot'], $params['day'], $period);
         return null;
     }
 

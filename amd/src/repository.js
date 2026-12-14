@@ -28,22 +28,24 @@ import {call as fetchMany} from 'core/ajax';
  *
  * @param {Number} weekstart Any time within the week, 0 for the current week.
  * @param {Number} courseid Course to show, 0 for all courses.
+ * @param {Number} day Any time on the day of the day view, 0 for the default day; it also chooses the week.
  * @returns {Promise<Object>} Planner data, the context of the block templates.
  */
-export const getPlanner = (weekstart, courseid) => fetchMany([{
+export const getPlanner = (weekstart, courseid, day) => fetchMany([{
     methodname: 'block_workplanner_get_planner',
-    args: {weekstart, courseid},
+    args: {weekstart, courseid, day},
 }])[0];
 
 /**
- * Plans an activity for a day, moves it to the later area or removes the plan.
+ * Plans an activity for a day or a lesson period, moves it to the later area or removes the plan.
  *
  * @param {Number} cmid Course module id of the activity.
  * @param {String} slot day, later or none.
  * @param {Number} day Any time on the planned day, 0 unless the slot is day.
+ * @param {Number} period Lesson period of the day, 0 for the whole day.
  * @returns {Promise}
  */
-export const setPlan = (cmid, slot, day) => fetchMany([{
+export const setPlan = (cmid, slot, day, period) => fetchMany([{
     methodname: 'block_workplanner_set_plan',
-    args: {cmid, slot, day},
+    args: {cmid, slot, day, period},
 }])[0];

@@ -58,12 +58,12 @@ class block_workplanner extends block_base {
     }
 
     /**
-     * The block has no settings.
+     * The site settings hold the lesson periods of the school.
      *
      * @return bool
      */
     public function has_config() {
-        return false;
+        return true;
     }
 
     /**

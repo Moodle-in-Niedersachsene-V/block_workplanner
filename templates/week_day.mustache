@@ -1,0 +1,87 @@
+{{!
+    This file is part of Moodle - https://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+}}
+{{!
+    @template block_workplanner/week_day
+
+    One day with its lesson periods and a slot for everything outside the lessons. Each
+    period shows the course of the user's timetable and takes dropped activities. The view
+    suits narrow screens and is used there automatically.
+
+    Data attributes required for JS:
+    * data-action="day" with data-day on the navigation buttons
+    * data-dropzone, data-slot="day", data-day and data-period on each slot
+
+    Context variables required for this template:
+    * dayview - day, label, istoday, prevday, nextday, today and slots
+      (label, timetext, isnoperiod, period, hascourse, coursename, colorindex, hasentries, entries)
+
+    Example context (json):
+    {
+        "canplan": true,
+        "dayview": {
+            "day": 1792792800, "label": "Monday, 19 October 2026", "istoday": false,
+            "prevday": 1792706400, "nextday": 1792879200, "today": 1792879200,
+            "slots": [
+                {"label": "Period 1", "timetext": "08:00–08:45", "isnoperiod": false, "period": 1, "hascourse": true,
+                 "coursename": "Maths 7b", "colorindex": 0, "hasentries": true, "entries": [
+                    {"cmid": 12, "courseid": 5, "name": "Fractions practice", "url": "https://example.com/mod/assign/view.php?id=12",
+                 "hasurl": true, "coursename": "Maths 7b", "colorindex": 0, "isdeadline": false, "deadlinetext": "",
+                 "hasperiod": true, "periodtext": "P3", "isdone": false, "candrag": true}
+                ]},
+                {"label": "Without a fixed lesson", "timetext": "", "isnoperiod": true, "period": 0, "hascourse": false,
+                 "coursename": "", "colorindex": 0, "hasentries": false, "entries": []}
+            ]
+        }
+    }
+}}
+{{#dayview}}
+<div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+    <button type="button" class="btn btn-sm btn-outline-secondary" data-action="day" data-day="{{prevday}}">
+        {{#pix}}t/left, core, {{#str}}previousday, block_workplanner{{/str}}{{/pix}}
+    </button>
+    <span class="fw-bold">{{label}}</span>
+    <button type="button" class="btn btn-sm btn-outline-secondary" data-action="day" data-day="{{nextday}}">
+        {{#pix}}t/right, core, {{#str}}nextday, block_workplanner{{/str}}{{/pix}}
+    </button>
+    {{^istoday}}
+    <button type="button" class="btn btn-sm btn-outline-secondary" data-action="day" data-day="{{today}}">
+        {{#str}}today, block_workplanner{{/str}}
+    </button>
+    {{/istoday}}
+</div>
+<ol class="block_workplanner-dayslots list-unstyled mb-2">
+    {{#slots}}
+    <li class="block_workplanner-slot{{#isnoperiod}} block_workplanner-noperiod{{/isnoperiod}}"
+        {{#canplan}}data-dropzone="true" data-slot="day" data-day="{{day}}" data-period="{{period}}"{{/canplan}}>
+        <div class="block_workplanner-slothead small">
+            <span class="fw-bold">{{label}}</span>
+            <span class="text-muted">{{timetext}}</span>
+        </div>
+        <div class="block_workplanner-slotbody">
+            {{#hascourse}}<span class="block_workplanner-lesson block_workplanner-c{{colorindex}}">{{coursename}}</span>{{/hascourse}}
+            {{#hasentries}}
+            <ul class="list-unstyled mb-0">
+                {{#entries}}
+                <li>{{> block_workplanner/entry}}</li>
+                {{/entries}}
+            </ul>
+            {{/hasentries}}
+        </div>
+    </li>
+    {{/slots}}
+</ol>
+{{/dayview}}

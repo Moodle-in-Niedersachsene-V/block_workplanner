@@ -170,9 +170,9 @@
 
 .block_workplanner .block_workplanner-week {
     display: grid;
-    grid-template-columns: repeat(7, minmax(7.5rem, 1fr));
+    grid-template-columns: repeat(7, minmax(6rem, 1fr));
     gap: 0.5rem;
-    min-width: 56rem;
+    min-width: 44rem;
 }
 
 .block_workplanner .block_workplanner-day {
@@ -224,6 +224,101 @@
     padding: 0.5rem;
     border-radius: 0.5rem;
     border: 2px dashed #ced4da;
+}
+
+/* School week with lesson periods: a timetable with one column per school day. */
+.block_workplanner .block_workplanner-periodtable {
+    width: 100%;
+    min-width: 40rem;
+    table-layout: fixed;
+    border-collapse: separate;
+    border-spacing: 0.25rem;
+}
+
+.block_workplanner .block_workplanner-periodtable th {
+    vertical-align: top;
+    padding: 0.25rem;
+}
+
+.block_workplanner .block_workplanner-periodtable thead th:first-child {
+    width: 6.5rem;
+}
+
+.block_workplanner .block_workplanner-periodtable thead th.block_workplanner-today {
+    color: #0f6cbf;
+}
+
+.block_workplanner .block_workplanner-cell {
+    vertical-align: top;
+    height: 3.25rem;
+    padding: 0.25rem;
+    border-radius: 0.375rem;
+    background-color: #f8f9fa;
+    border: 2px solid transparent;
+}
+
+.block_workplanner .block_workplanner-cell.block_workplanner-today {
+    background-color: #eef4fb;
+}
+
+.block_workplanner .block_workplanner-noperiod .block_workplanner-cell,
+.block_workplanner .block_workplanner-slot.block_workplanner-noperiod {
+    background-color: #fff;
+    border: 2px dashed #ced4da;
+}
+
+/* The course of the user's timetable in a lesson period. */
+.block_workplanner .block_workplanner-lesson {
+    display: block;
+    margin-bottom: 0.25rem;
+    padding: 0 0.375rem;
+    border-radius: 0.25rem;
+    font-size: 0.75rem;
+    font-weight: bold;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.block_workplanner .block_workplanner-period {
+    display: inline-block;
+    margin-right: 0.25rem;
+    padding: 0 0.25rem;
+    border-radius: 0.25rem;
+    border: 1px solid currentColor;
+    font-size: 0.6875rem;
+    font-weight: bold;
+}
+
+/* Day view: the lesson periods of one day as a list. */
+.block_workplanner .block_workplanner-slot {
+    display: flex;
+    gap: 0.5rem;
+    padding: 0.375rem 0.5rem;
+    margin-bottom: 0.375rem;
+    border-radius: 0.5rem;
+    background-color: #f8f9fa;
+    border: 2px solid transparent;
+    min-height: 3rem;
+}
+
+.block_workplanner .block_workplanner-slothead {
+    flex: none;
+    width: 6.5rem;
+}
+
+.block_workplanner .block_workplanner-slothead .text-muted {
+    display: block;
+}
+
+.block_workplanner .block_workplanner-slotbody {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+/* Narrow block: the day view is shown, so the view switch is not needed. */
+.block_workplanner.block_workplanner-narrow .block_workplanner-viewswitch {
+    display: none;
 }
 
 /* Drag and drop. */
