@@ -25,7 +25,8 @@
 
 .block_workplanner .block_workplanner-cardtext {
     min-width: 0;
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
+    hyphens: auto;
 }
 
 .block_workplanner .block_workplanner-text {
@@ -288,6 +289,7 @@
     border: 1px solid currentColor;
     font-size: 0.6875rem;
     font-weight: bold;
+    white-space: nowrap;
 }
 
 /* Day view: the lesson periods of one day as a list. */
