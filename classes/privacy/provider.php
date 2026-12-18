@@ -65,12 +65,13 @@ class provider implements core_userlist_provider, metadata_provider, plugin_prov
             'timemodified' => 'privacy:metadata:timetable:timemodified',
         ], 'privacy:metadata:timetable');
         $collection->add_user_preference('block_workplanner_course', 'privacy:metadata:preference:course');
+        $collection->add_user_preference('block_workplanner_section', 'privacy:metadata:preference:section');
         $collection->add_user_preference('block_workplanner_view', 'privacy:metadata:preference:view');
         return $collection;
     }
 
     /**
-     * Exports the course the user chose in the course selection and the chosen view of the week plan.
+     * Exports the course and section the user chose and the chosen view of the week plan.
      *
      * @param int $userid
      * @return void
@@ -78,6 +79,7 @@ class provider implements core_userlist_provider, metadata_provider, plugin_prov
     public static function export_user_preferences(int $userid): void {
         $preferences = [
             'block_workplanner_course' => 'privacy:metadata:preference:course',
+            'block_workplanner_section' => 'privacy:metadata:preference:section',
             'block_workplanner_view' => 'privacy:metadata:preference:view',
         ];
         foreach ($preferences as $name => $description) {

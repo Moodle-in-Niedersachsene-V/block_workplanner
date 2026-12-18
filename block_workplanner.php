@@ -89,7 +89,8 @@ class block_workplanner extends block_base {
 
         $now = time();
         $courseid = (int) get_user_preferences('block_workplanner_course', 0);
-        $data = (new planner((int) $USER->id, $now))->export(week::containing($now), $courseid);
+        $sectionid = (int) get_user_preferences('block_workplanner_section', 0);
+        $data = (new planner((int) $USER->id, $now))->export(week::containing($now), $courseid, 0, $sectionid);
         $canplan = has_capability('block/workplanner:plan', $context);
         $rootid = html_writer::random_id('block_workplanner');
         $renderer = $this->page->get_renderer('block_workplanner');

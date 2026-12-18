@@ -28,7 +28,8 @@
     * data-region="block_workplanner" with data-weekstart on the root element
     * data-region and data-template on every region the browser renders again
     * data-dropzone, data-slot and data-day on drop targets
-    * data-action="plan", data-action="week" and data-action="day" on buttons, data-action="course" on the course selection
+    * data-action="plan", data-action="week" and data-action="day" on buttons, data-action="course" on the course selection,
+      data-action="section" on the section selection
     * data-action="view" with data-view on the view switch, data-action="timetable" on the timetable button
     * data-region="infos-section" on the information section, hidden when there is no information
 
@@ -36,6 +37,7 @@
     * rootid - Id of the root element
     * canplan - Whether the user may plan activities
     * courseid, courses - Course selection (id, name, selected); courseid 0 shows all courses
+    * sectionid, hassections, sections - Section selection of the chosen course (id, name, selected)
     * weekstart - Start of the shown week
     * help - Help icons of the sections (infos, tasks, week, later, progress, competencies)
     * hasinfos, infos - Teacher information, see block_workplanner/infos
@@ -50,7 +52,7 @@
     {
         "rootid": "block_workplanner1",
         "canplan": true,
-        "courseid": 0,
+        "courseid": 0, "sectionid": 0, "hassections": false, "sections": [],
         "courses": [
             {"id": 5, "name": "Maths 7b", "selected": false},
             {"id": 6, "name": "German 7b", "selected": false}
@@ -69,7 +71,7 @@
              "hasentries": true, "entries": [
                 {"cmid": 12, "courseid": 5, "name": "Fractions practice", "url": "https://example.com/mod/assign/view.php?id=12",
                  "hasurl": true, "coursename": "Maths 7b", "colorindex": 0, "isdeadline": false, "deadlinetext": "",
-                 "isdone": false, "candrag": true}
+                 "isdone": false, "isawaiting": false, "candrag": true}
             ]}
         ],
         "hasinfos": true,
@@ -83,7 +85,7 @@
                 {"cmid": 12, "courseid": 5, "name": "Fractions practice", "url": "https://example.com/mod/assign/view.php?id=12",
                  "hasurl": true, "iconurl": "https://example.com/theme/image.php/boost/assign/1/monologo",
                  "modtype": "Assignment", "coursename": "Maths 7b", "colorindex": 0, "hasdue": true,
-                 "duetext": "Due: 22/10/26, 23:59", "isoverdue": false, "isdone": false, "isinprogress": false,
+                 "duetext": "Due: 22/10/26, 23:59", "isoverdue": false, "isdone": false, "isinprogress": false, "isawaiting": false,
                  "islocked": false, "isplanned": true, "plantext": "Planned: Tue, 20 October", "candrag": true,
                  "hasnote": false, "note": "", "hascompetencies": true, "competencytext": "1 competency",
                  "competencies": [{"title": "Calculate with fractions"}]}
@@ -110,7 +112,7 @@
     }
 }}
 <div id="{{rootid}}" class="block_workplanner" data-region="block_workplanner" data-weekstart="{{weekstart}}"
-    data-courseid="{{courseid}}" data-view="{{view}}" data-day="{{dayview.day}}">
+    data-courseid="{{courseid}}" data-sectionid="{{sectionid}}" data-view="{{view}}" data-day="{{dayview.day}}">
     <div class="visually-hidden" aria-live="polite" data-region="status"></div>
 
     <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
@@ -121,6 +123,11 @@
             <option value="{{id}}"{{#selected}} selected{{/selected}}>{{name}}</option>
             {{/courses}}
         </select>
+        <span class="d-inline-flex flex-wrap align-items-center gap-2" data-region="sections"
+            data-template="block_workplanner/section_select">
+            {{> block_workplanner/section_select}}
+        </span>
+        {{#help.coursefilter}}{{>core/help_icon}}{{/help.coursefilter}}
     </div>
 
     <section class="block_workplanner-section block_workplanner-infos card mb-3" aria-labelledby="{{rootid}}-infos"

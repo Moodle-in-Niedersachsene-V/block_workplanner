@@ -15,6 +15,11 @@ helps them plan their work.
 
   Learners drag activities onto a day or a lesson, or use the "Plan" menu, which also
   works with the keyboard and on touch screens. The planner remembers the chosen view.
+- **Waiting for a grade**: a submitted assignment that has no (released) grade yet shows
+  "Submitted, waiting for grade" instead of "Done", even if its completion rule is the
+  submission. Group submissions are not considered.
+- **Course and section selection**: learners show all courses or one course; for one
+  course they can also choose a section. Progress always covers the whole course.
 - **My timetable**: learners enter which of their courses takes place in which lesson.
   The course then appears in the lesson cells, and the "Plan" menu of a task suggests the
   next three lessons of its course.
@@ -106,8 +111,8 @@ The callback receives the hook with `$hook->userid` and `$hook->courseids` and m
 
 The plugin stores one record per planned activity (user, course, activity, day or
 "later", lesson period and times) and the user's own timetable (user, weekday, lesson
-period, course and time). It also keeps two user preferences: the chosen course and the
-chosen view of the week plan. Data export and deletion are implemented through the privacy API.
+period, course and time). It also keeps three user preferences: the chosen course, section and view of the week
+plan. Data export and deletion are implemented through the privacy API.
 Plans are removed when the activity, the course or the user is deleted; timetable entries
 when the course or the user is deleted.
 

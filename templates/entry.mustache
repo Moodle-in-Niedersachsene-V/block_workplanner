@@ -27,14 +27,14 @@
     Context variables required for this template:
     * canplan - Whether the user may plan activities (from the parent context)
     * cmid, courseid, name, url, hasurl, coursename, colorindex, isdeadline, deadlinetext, hasperiod, periodtext,
-      isdone, candrag
+      isdone, isawaiting, candrag
 
     Example context (json):
     {
         "canplan": true,
         "cmid": 12, "courseid": 5, "name": "Fractions practice", "url": "https://example.com/mod/assign/view.php?id=12",
         "hasurl": true, "coursename": "Maths 7b", "colorindex": 0, "isdeadline": false, "deadlinetext": "",
-        "hasperiod": true, "periodtext": "P3", "isdone": false, "candrag": true
+        "hasperiod": true, "periodtext": "P3", "isdone": false, "isawaiting": false, "candrag": true
     }
 }}
 <div class="block_workplanner-entry{{#isdeadline}} block_workplanner-deadline{{/isdeadline}}{{^isdeadline}} block_workplanner-c{{colorindex}}{{/isdeadline}}{{#isdone}} block_workplanner-done{{/isdone}}"
@@ -42,6 +42,7 @@
     {{#isdeadline}}<span class="d-block fw-bold">{{deadlinetext}}</span>{{/isdeadline}}
     <span class="d-flex align-items-start gap-1">
         {{#isdone}}{{#pix}}i/checked, core, {{#str}}statedone, block_workplanner{{/str}}{{/pix}}{{/isdone}}
+        {{#isawaiting}}{{#pix}}i/scheduled, core, {{#str}}stateawaiting, block_workplanner{{/str}}{{/pix}}{{/isawaiting}}
         <span class="flex-grow-1 block_workplanner-cardtext">
             {{#hasperiod}}<span class="block_workplanner-period">{{periodtext}}</span>{{/hasperiod}}
             {{#hasurl}}<a href="{{url}}" title="{{coursename}}" data-courseid="{{courseid}}">{{name}}</a>{{/hasurl}}

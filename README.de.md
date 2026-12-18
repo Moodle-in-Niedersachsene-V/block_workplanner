@@ -17,6 +17,12 @@ und hilft, die Arbeit einzuteilen.
   Lernende ziehen Aktivitäten auf einen Tag oder eine Stunde oder nutzen das Menü
   „Einplanen“, das auch mit der Tastatur und auf Touch-Geräten funktioniert. Die gewählte
   Ansicht bleibt gespeichert.
+- **Wartet auf Bewertung**: Eine abgegebene Aufgabe ohne (freigegebene) Bewertung zeigt
+  „Abgegeben, wird bewertet“ statt „Erledigt“, auch wenn die Abschlussregel die Abgabe
+  ist. Gruppenabgaben werden nicht berücksichtigt.
+- **Kurs- und Abschnittsauswahl**: Lernende zeigen alle Kurse oder einen Kurs; bei einem
+  Kurs können sie zusätzlich einen Abschnitt wählen. Der Lernfortschritt zeigt immer den
+  ganzen Kurs.
 - **Mein Stundenplan**: Lernende tragen ein, welcher ihrer Kurse in welcher Stunde
   stattfindet. Der Kurs erscheint dann in den Stundenfeldern, und das Menü „Einplanen“
   einer Aufgabe schlägt die nächsten drei Stunden ihres Kurses vor.
@@ -91,8 +97,8 @@ erhält `$hook->userid` und `$hook->courseids` und ruft `add_info()`, `add_note(
 
 Gespeichert werden je geplanter Aktivität ein Datensatz (Person, Kurs, Aktivität, Tag
 oder „später“, Unterrichtsstunde und Zeitstempel) und der eigene Stundenplan (Person,
-Wochentag, Stunde, Kurs und Zeitstempel). Dazu kommen zwei Nutzereinstellungen: der
-gewählte Kurs und die gewählte Ansicht des Wochenplans. Export und Löschung sind über die
+Wochentag, Stunde, Kurs und Zeitstempel). Dazu kommen drei Nutzereinstellungen: der
+gewählte Kurs, Abschnitt und die gewählte Ansicht des Wochenplans. Export und Löschung sind über die
 Privacy-API umgesetzt. Planungen werden gelöscht, wenn die Aktivität, der Kurs oder die
 Person gelöscht wird, Stundenplan-Einträge mit dem Kurs oder der Person.
 

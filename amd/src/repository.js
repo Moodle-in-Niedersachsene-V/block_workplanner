@@ -29,11 +29,12 @@ import {call as fetchMany} from 'core/ajax';
  * @param {Number} weekstart Any time within the week, 0 for the current week.
  * @param {Number} courseid Course to show, 0 for all courses.
  * @param {Number} day Any time on the day of the day view, 0 for the default day; it also chooses the week.
+ * @param {Number} sectionid Section of the chosen course to show, 0 for all sections.
  * @returns {Promise<Object>} Planner data, the context of the block templates.
  */
-export const getPlanner = (weekstart, courseid, day) => fetchMany([{
+export const getPlanner = (weekstart, courseid, day, sectionid) => fetchMany([{
     methodname: 'block_workplanner_get_planner',
-    args: {weekstart, courseid, day},
+    args: {weekstart, courseid, day, sectionid},
 }])[0];
 
 /**

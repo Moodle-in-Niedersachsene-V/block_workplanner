@@ -28,7 +28,7 @@
     Context variables required for this template:
     * canplan - Whether the user may plan activities (from the parent context)
     * cmid, courseid, name, url, hasurl, iconurl, modtype, coursename, colorindex
-    * hasdue, duetext, isoverdue, isdone, isinprogress, islocked
+    * hasdue, duetext, isoverdue, isdone, isinprogress, isawaiting, islocked
     * isplanned, plantext, candrag, hasnote, note, hascompetencies, competencytext, competencies
     * hassuggestions, suggestions - Next lessons of the course for the plan menu
 
@@ -42,7 +42,7 @@
         "cmid": 12, "courseid": 5, "name": "Fractions practice", "url": "https://example.com/mod/assign/view.php?id=12",
         "hasurl": true, "iconurl": "https://example.com/theme/image.php/boost/assign/1/monologo",
         "modtype": "Assignment", "coursename": "Maths 7b", "colorindex": 0, "hasdue": true,
-        "duetext": "Due: 22/10/26, 23:59", "isoverdue": false, "isdone": false, "isinprogress": true,
+        "duetext": "Due: 22/10/26, 23:59", "isoverdue": false, "isdone": false, "isinprogress": true, "isawaiting": false,
         "islocked": false, "isplanned": true, "plantext": "Planned: Tue, 20 October", "candrag": true,
         "hasnote": true, "note": "Start with exercise 3.", "hascompetencies": true,
         "competencytext": "2 competencies",
@@ -70,6 +70,7 @@
                 {{#isdone}}<span class="badge bg-success">{{#str}}statedone, block_workplanner{{/str}}</span>{{/isdone}}
                 {{#islocked}}<span class="badge bg-secondary">{{#str}}statelocked, block_workplanner{{/str}}</span>{{/islocked}}
                 {{#isinprogress}}<span class="badge bg-info text-dark">{{#str}}stateinprogress, block_workplanner{{/str}}</span>{{/isinprogress}}
+                {{#isawaiting}}<span class="badge bg-warning text-dark">{{#str}}stateawaiting, block_workplanner{{/str}}</span>{{/isawaiting}}
                 {{#isplanned}}<span class="badge bg-light text-dark border">{{plantext}}</span>{{/isplanned}}
             </div>
             {{#hasnote}}

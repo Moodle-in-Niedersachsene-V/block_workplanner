@@ -49,6 +49,12 @@ class get_planner extends external_api {
                 0
             ),
             'courseid' => new external_value(PARAM_INT, 'Course to show, 0 for all courses', VALUE_DEFAULT, 0),
+            'sectionid' => new external_value(
+                PARAM_INT,
+                'Section of the chosen course to show, 0 for all sections',
+                VALUE_DEFAULT,
+                0
+            ),
             'day' => new external_value(
                 PARAM_INT,
                 'Any time on the day of the day view, 0 for the default day; it also chooses the week',
@@ -64,15 +70,17 @@ class get_planner extends external_api {
      * @param int $weekstart Any time within the week to show, 0 for the current week.
      * @param int $courseid Course to show, 0 for all courses.
      * @param int $day Any time on the day of the day view, 0 for the default day.
+     * @param int $sectionid Section of the chosen course to show, 0 for all sections.
      * @return array
      */
-    public static function execute(int $weekstart = 0, int $courseid = 0, int $day = 0): array {
+    public static function execute(int $weekstart = 0, int $courseid = 0, int $day = 0, int $sectionid = 0): array {
         global $USER;
 
         $params = self::validate_parameters(self::execute_parameters(), [
             'weekstart' => $weekstart,
             'courseid' => $courseid,
             'day' => $day,
+            'sectionid' => $sectionid,
         ]);
         $context = \context_user::instance($USER->id);
         self::validate_context($context);
@@ -80,7 +88,12 @@ class get_planner extends external_api {
 
         $now = time();
         $reference = $params['day'] > 0 ? $params['day'] : ($params['weekstart'] > 0 ? $params['weekstart'] : $now);
-        return (new planner((int) $USER->id, $now))->export(week::containing($reference), $params['courseid'], $params['day']);
+        return (new planner((int) $USER->id, $now))->export(
+            week::containing($reference),
+            $params['courseid'],
+            $params['day'],
+            $params['sectionid']
+        );
     }
 
     /**
@@ -95,6 +108,13 @@ class get_planner extends external_api {
                 'id' => new external_value(PARAM_INT, 'Course id'),
                 'name' => new external_value(PARAM_TEXT, 'Course name'),
                 'selected' => new external_value(PARAM_BOOL, 'Whether the course is shown'),
+            ])),
+            'sectionid' => new external_value(PARAM_INT, 'Shown section of the shown course, 0 for all sections'),
+            'hassections' => new external_value(PARAM_BOOL, 'Whether a course is chosen and has sections to choose from'),
+            'sections' => new external_multiple_structure(new external_single_structure([
+                'id' => new external_value(PARAM_INT, 'Section id'),
+                'name' => new external_value(PARAM_TEXT, 'Section name'),
+                'selected' => new external_value(PARAM_BOOL, 'Whether the section is shown'),
             ])),
             'weekstart' => new external_value(PARAM_INT, 'Start of the shown week'),
             'weeklabel' => new external_value(PARAM_TEXT, 'Label of the shown week'),
@@ -221,6 +241,7 @@ class get_planner extends external_api {
             'isoverdue' => new external_value(PARAM_BOOL, 'Whether the deadline has passed'),
             'isdone' => new external_value(PARAM_BOOL, 'Whether the activity is finished'),
             'isinprogress' => new external_value(PARAM_BOOL, 'Whether the activity is started'),
+            'isawaiting' => new external_value(PARAM_BOOL, 'Whether the activity is submitted and waits for a grade'),
             'islocked' => new external_value(PARAM_BOOL, 'Whether access restrictions still lock the activity'),
             'isplanned' => new external_value(PARAM_BOOL, 'Whether the user planned the activity'),
             'plantext' => new external_value(PARAM_TEXT, 'Plan as text'),
@@ -289,6 +310,7 @@ class get_planner extends external_api {
             'hasperiod' => new external_value(PARAM_BOOL, 'Whether the plan is for a lesson period'),
             'periodtext' => new external_value(PARAM_TEXT, 'Lesson period of the plan as short text'),
             'isdone' => new external_value(PARAM_BOOL, 'Whether the activity is finished'),
+            'isawaiting' => new external_value(PARAM_BOOL, 'Whether the activity is submitted and waits for a grade'),
             'candrag' => new external_value(PARAM_BOOL, 'Whether the user can move the entry'),
         ]);
     }

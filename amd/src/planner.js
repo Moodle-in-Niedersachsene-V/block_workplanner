@@ -41,6 +41,7 @@ const SELECTORS = {
     STATUS: '[data-region="status"]',
     INFOS: '[data-region="infos-section"]',
     COURSE: '[data-action="course"]',
+    SECTION: '[data-action="section"]',
     DRAGGABLE: '[data-draggable="true"]',
     DROPZONE: '[data-dropzone="true"]',
     PLAN: '[data-action="plan"]',
@@ -83,6 +84,7 @@ const buildContext = (root, data, canPlan) => {
     const view = shownView(root);
     return {
         ...data,
+        rootid: root.id,
         canplan: canPlan,
         isoverview: view === 'overview',
         isperiods: view === 'periods' && data.hasperiods,
@@ -117,6 +119,7 @@ const render = (root, data, canPlan, selector = SELECTORS.REGIONS) => {
     const context = buildContext(root, data, canPlan);
     root.dataset.weekstart = data.weekstart;
     root.dataset.courseid = data.courseid;
+    root.dataset.sectionid = data.sectionid;
     root.dataset.day = data.dayview.day;
     root.querySelector(SELECTORS.INFOS).hidden = !data.hasinfos;
     const regions = Array.from(root.querySelectorAll(selector));
@@ -142,7 +145,7 @@ const render = (root, data, canPlan, selector = SELECTORS.REGIONS) => {
 const refresh = (root, canPlan, request, weekstart, day, message) => {
     const pending = new Pending('block_workplanner/refresh');
     return request
-        .then(() => getPlanner(weekstart, Number(root.dataset.courseid), day))
+        .then(() => getPlanner(weekstart, Number(root.dataset.courseid), day, Number(root.dataset.sectionid || 0)))
         .then((data) => render(root, data, canPlan))
         .then(() => getString(message, 'block_workplanner'))
         .then((text) => {
@@ -197,7 +200,25 @@ const plan = (root, canPlan, target, cmid) => reload(
  */
 const selectCourse = (root, canPlan, courseid) => {
     root.dataset.courseid = courseid;
-    return reload(root, canPlan, setUserPreference('block_workplanner_course', courseid), 'courseloaded');
+    root.dataset.sectionid = 0;
+    const saved = Promise.all([
+        setUserPreference('block_workplanner_course', courseid),
+        setUserPreference('block_workplanner_section', 0),
+    ]);
+    return reload(root, canPlan, saved, 'courseloaded');
+};
+
+/**
+ * Shows only the chosen section of the chosen course, or all sections, and remembers the choice for the next visit.
+ *
+ * @param {HTMLElement} root Root element of the planner.
+ * @param {Boolean} canPlan Whether the user may plan activities.
+ * @param {Number} sectionid Section to show, 0 for all sections.
+ * @returns {Promise}
+ */
+const selectSection = (root, canPlan, sectionid) => {
+    root.dataset.sectionid = sectionid;
+    return reload(root, canPlan, setUserPreference('block_workplanner_section', sectionid), 'sectionloaded');
 };
 
 /**
@@ -300,17 +321,19 @@ const registerClicks = (root, canPlan) => {
 };
 
 /**
- * Handles the course selection.
+ * Handles the course and section selection. The section selection is rendered again with every change.
  *
  * @param {HTMLElement} root Root element of the planner.
  * @param {Boolean} canPlan Whether the user may plan activities.
  */
 const registerCourseSelection = (root, canPlan) => {
-    const select = root.querySelector(SELECTORS.COURSE);
-    if (!select) {
-        return;
-    }
-    select.addEventListener('change', () => selectCourse(root, canPlan, Number(select.value)));
+    root.addEventListener('change', (e) => {
+        if (e.target.matches(SELECTORS.COURSE)) {
+            selectCourse(root, canPlan, Number(e.target.value));
+        } else if (e.target.matches(SELECTORS.SECTION)) {
+            selectSection(root, canPlan, Number(e.target.value));
+        }
+    });
 };
 
 /**

@@ -264,4 +264,86 @@ final class get_planner_test extends \advanced_testcase {
         $this->assertTrue($result['isoverview']);
         $this->assertCount(1, $result['periodweek']['rows']);
     }
+
+    /**
+     * A chosen section shows only its activities; an unknown section shows all sections.
+     *
+     * @return void
+     */
+    public function test_section_selection(): void {
+        $this->resetAfterTest();
+        $generator = $this->getDataGenerator();
+        $course = $generator->create_course(['numsections' => 2]);
+        $first = $generator->create_module('page', ['course' => $course->id, 'section' => 1]);
+        $second = $generator->create_module('page', ['course' => $course->id, 'section' => 2]);
+        $student = $generator->create_and_enrol($course, 'student');
+        $this->setUser($student);
+        $sectionid = (int) get_fast_modinfo($course)->get_section_info(2)->id;
+
+        $result = external_api::clean_returnvalue(
+            get_planner::execute_returns(),
+            get_planner::execute(0, (int) $course->id, 0, $sectionid)
+        );
+        $this->assertSame($sectionid, $result['sectionid']);
+        $this->assertTrue($result['hassections']);
+        $this->assertCount(2, $result['sections']);
+        $this->assertSame([(int) $second->cmid], array_column($result['free'], 'cmid'));
+
+        $result = external_api::clean_returnvalue(
+            get_planner::execute_returns(),
+            get_planner::execute(0, (int) $course->id, 0, 999999)
+        );
+        $this->assertSame(0, $result['sectionid']);
+        $this->assertEqualsCanonicalizing([(int) $first->cmid, (int) $second->cmid], array_column($result['free'], 'cmid'));
+
+        $result = external_api::clean_returnvalue(get_planner::execute_returns(), get_planner::execute(0, 0, 0, $sectionid));
+        $this->assertFalse($result['hassections']);
+        $this->assertCount(2, $result['free']);
+    }
+
+    /**
+     * A submitted assignment without a grade shows as waiting for a grade, not as done.
+     *
+     * @return void
+     */
+    public function test_submitted_assignment_waits_for_grade(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $generator = $this->getDataGenerator();
+        $course = $generator->create_course(['enablecompletion' => 1]);
+        $assign = $generator->create_module('assign', ['course' => $course->id, 'grade' => 100, 'duedate' => 0]);
+        $student = $generator->create_and_enrol($course, 'student');
+        $this->setUser($student);
+        $now = time();
+        $DB->insert_record('assign_submission', (object) [
+            'assignment' => $assign->id,
+            'userid' => $student->id,
+            'status' => 'submitted',
+            'latest' => 1,
+            'attemptnumber' => 0,
+            'groupid' => 0,
+            'timecreated' => $now,
+            'timemodified' => $now,
+        ]);
+
+        $result = external_api::clean_returnvalue(get_planner::execute_returns(), get_planner::execute(0));
+        $cards = array_column($result['free'], null, 'cmid');
+        $this->assertTrue($cards[(int) $assign->cmid]['isawaiting']);
+        $this->assertFalse($cards[(int) $assign->cmid]['isdone']);
+        $this->assertFalse($cards[(int) $assign->cmid]['candrag']);
+
+        $DB->insert_record('assign_grades', (object) [
+            'assignment' => $assign->id,
+            'userid' => $student->id,
+            'grader' => 2,
+            'grade' => 80,
+            'attemptnumber' => 0,
+            'timecreated' => $now,
+            'timemodified' => $now,
+        ]);
+
+        $result = external_api::clean_returnvalue(get_planner::execute_returns(), get_planner::execute(0));
+        $cards = array_column($result['free'], null, 'cmid');
+        $this->assertFalse($cards[(int) $assign->cmid]['isawaiting']);
+    }
 }

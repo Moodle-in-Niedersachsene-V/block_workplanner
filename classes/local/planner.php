@@ -94,9 +94,10 @@ final class planner {
      * @param week $week Week shown in the week plan.
      * @param int $courseid Course to show, 0 for all courses.
      * @param int $day Any time on the day shown in the day view, 0 for the default day.
+     * @param int $sectionid Section of the shown course to show, 0 for all sections. Ignored for all courses.
      * @return array Template context, structure as in external\get_planner::execute_returns().
      */
-    public function export(week $week, int $courseid = 0, int $day = 0): array {
+    public function export(week $week, int $courseid = 0, int $day = 0, int $sectionid = 0): array {
         global $CFG;
         require_once($CFG->dirroot . '/course/lib.php');
         require_once($CFG->libdir . '/completionlib.php');
@@ -114,6 +115,7 @@ final class planner {
         $progress = [];
         $infos = [];
         $courseoptions = [];
+        $sectionoptions = [];
         $colours = [];
         $courseinfo = [];
         $colour = 0;
@@ -135,6 +137,9 @@ final class planner {
             $coursename = $this->course_name($course);
             $colour = $colours[(int) $course->id];
             $result = $this->collect_course($course, $coursename, $colour, $hook, $plans);
+            if ($courseid) {
+                [$result, $sectionid, $sectionoptions] = $this->filter_section($result, $sectionid);
+            }
             $items += $result['items'];
             foreach ($result['paths'] as $path) {
                 $paths[] = $this->export_path($course, $coursename, $path, $result['items']);
@@ -171,6 +176,9 @@ final class planner {
         return [
             'courseid' => $courseid,
             'courses' => $courseoptions,
+            'sectionid' => $courseid ? $sectionid : 0,
+            'hassections' => !empty($sectionoptions),
+            'sections' => $sectionoptions,
             'weekstart' => $week->get_start(),
             'weeklabel' => $this->week_label($week),
             'prevweek' => $week->previous()->get_start(),
@@ -258,7 +266,8 @@ final class planner {
      * @param int $colour Colour index of the course.
      * @param extend_planner $hook Data added by other plugins.
      * @param array $plans Plans of the user by course module id.
-     * @return array Keys items (activities by course module id), paths (course module ids per path) and progress.
+     * @return array Keys items (activities by course module id), paths (course module ids per path), progress
+     *     and sections (id and name of the visible sections with activities).
      */
     private function collect_course(
         \stdClass $course,
@@ -275,6 +284,7 @@ final class planner {
         $tracked = 0;
         $done = 0;
         $overdue = 0;
+        $awaiting = $this->get_awaiting_grading($course, $modinfo);
         foreach ($modinfo->get_cms() as $cm) {
             if ($cm->deletioninprogress || !$cm->is_visible_on_course_page()) {
                 continue;
@@ -283,7 +293,15 @@ final class planner {
             if (!$cm->url && $completion->is_enabled($cm) == COMPLETION_TRACKING_NONE) {
                 continue;
             }
-            $item = $this->build_item($cm, $coursename, $colour, $completion, $hook, $plans[(int) $cm->id] ?? null);
+            $item = $this->build_item(
+                $cm,
+                $coursename,
+                $colour,
+                $completion,
+                $hook,
+                $plans[(int) $cm->id] ?? null,
+                isset($awaiting[(int) $cm->id])
+            );
             $items[(int) $cm->id] = $item;
 
             if ($item['istracked']) {
@@ -325,11 +343,99 @@ final class planner {
             ];
         }
 
-        return ['items' => $items, 'paths' => $visiblepaths, 'progress' => $progress];
+        $sections = [];
+        foreach ($modinfo->get_section_info_all() as $section) {
+            $sectionid = (int) $section->id;
+            if ($section->uservisible && array_filter($items, fn(array $item): bool => $item['sectionid'] === $sectionid)) {
+                $sections[] = ['id' => $sectionid, 'name' => get_section_name((int) $course->id, $section)];
+            }
+        }
+
+        return ['items' => $items, 'paths' => $visiblepaths, 'progress' => $progress, 'sections' => $sections];
+    }
+
+    /**
+     * Keeps only the activities of one section of a course.
+     *
+     * Progress stays for the whole course; learning paths keep only their steps in the section.
+     *
+     * @param array $result Result of collect_course().
+     * @param int $sectionid Chosen section, 0 for all sections.
+     * @return array The filtered result, the valid section id (0 when the section is unknown) and the section options.
+     */
+    private function filter_section(array $result, int $sectionid): array {
+        if (!in_array($sectionid, array_column($result['sections'], 'id'), true)) {
+            $sectionid = 0;
+        }
+        $options = array_map(fn(array $section): array => $section + [
+            'selected' => $section['id'] === $sectionid,
+        ], $result['sections']);
+        if ($sectionid === 0) {
+            return [$result, 0, $options];
+        }
+
+        $result['items'] = array_filter($result['items'], fn(array $item): bool => $item['sectionid'] === $sectionid);
+        $paths = [];
+        foreach ($result['paths'] as $path) {
+            $steps = array_values(array_filter($path, fn(int $cmid): bool => isset($result['items'][$cmid])));
+            if ($steps) {
+                $paths[] = $steps;
+            }
+        }
+        $result['paths'] = $paths;
+        return [$result, $sectionid, $options];
+    }
+
+    /**
+     * Finds the assignments of a course that the user has submitted and that still wait for a grade.
+     *
+     * An assignment waits for a grade when it is graded at all, the latest attempt of the user
+     * is submitted, and there is no grade for that attempt yet, or, with marking workflow, the
+     * grade is not released. Group submissions are not considered. One query per course.
+     *
+     * @param \stdClass $course
+     * @param \course_modinfo $modinfo
+     * @return array Course module ids as keys.
+     */
+    private function get_awaiting_grading(\stdClass $course, \course_modinfo $modinfo): array {
+        global $DB;
+
+        $assignments = $modinfo->get_instances_of('assign');
+        if (!$assignments) {
+            return [];
+        }
+        $sql = "SELECT a.id
+                  FROM {assign} a
+                  JOIN {assign_submission} s
+                       ON s.assignment = a.id AND s.userid = :userid AND s.latest = 1 AND s.status = :submitted
+             LEFT JOIN {assign_grades} g
+                       ON g.assignment = a.id AND g.userid = s.userid AND g.attemptnumber = s.attemptnumber
+             LEFT JOIN {assign_user_flags} f
+                       ON f.assignment = a.id AND f.userid = s.userid
+                 WHERE a.course = :courseid
+                   AND a.grade <> 0
+                   AND (g.id IS NULL OR g.grade IS NULL OR g.grade < 0
+                        OR (a.markingworkflow = 1 AND (f.workflowstate IS NULL OR f.workflowstate <> :released)))";
+        $params = [
+            'userid' => $this->userid,
+            'submitted' => 'submitted',
+            'courseid' => (int) $course->id,
+            'released' => 'released',
+        ];
+        $awaiting = [];
+        foreach ($DB->get_fieldset_sql($sql, $params) as $assignid) {
+            if (isset($assignments[(int) $assignid])) {
+                $awaiting[(int) $assignments[(int) $assignid]->id] = true;
+            }
+        }
+        return $awaiting;
     }
 
     /**
      * Builds the internal record of one activity.
+     *
+     * A submitted assignment that still waits for a grade does not count as done, even when
+     * its completion rule (submission) is met.
      *
      * @param \cm_info $cm
      * @param string $coursename
@@ -337,6 +443,7 @@ final class planner {
      * @param \completion_info $completion
      * @param extend_planner $hook
      * @param \stdClass|null $plan The user's plan for the activity.
+     * @param bool $isawaiting Whether the activity is submitted and waits for a grade.
      * @return array
      */
     private function build_item(
@@ -345,7 +452,8 @@ final class planner {
         int $colour,
         \completion_info $completion,
         extend_planner $hook,
-        ?\stdClass $plan
+        ?\stdClass $plan,
+        bool $isawaiting = false
     ): array {
         $istracked = $completion->is_enabled($cm) != COMPLETION_TRACKING_NONE;
         $isdone = false;
@@ -356,6 +464,10 @@ final class planner {
             $isdone = in_array($state, [COMPLETION_COMPLETE, COMPLETION_COMPLETE_PASS], true);
             $isinprogress = !$isdone && ($state === COMPLETION_COMPLETE_FAIL || !empty($data->timemodified));
         }
+        if ($isawaiting) {
+            $isdone = false;
+            $isinprogress = false;
+        }
 
         $due = $this->find_deadline($cm);
         $islocked = !$cm->uservisible || !$cm->available;
@@ -363,6 +475,7 @@ final class planner {
         return [
             'cmid' => (int) $cm->id,
             'courseid' => (int) $cm->course,
+            'sectionid' => (int) $cm->section,
             'coursename' => $coursename,
             'colorindex' => $colour,
             'name' => $cm->get_formatted_name(['escape' => false]),
@@ -374,7 +487,8 @@ final class planner {
             'istracked' => $istracked,
             'isdone' => $isdone,
             'isinprogress' => $isinprogress,
-            'isoverdue' => !$isdone && $due > 0 && $due < $this->now,
+            'isawaiting' => $isawaiting,
+            'isoverdue' => !$isdone && !$isawaiting && $due > 0 && $due < $this->now,
             'islocked' => $islocked,
             'inpath' => false,
             'plan' => $plan,
@@ -941,10 +1055,11 @@ final class planner {
             'isoverdue' => $item['isoverdue'],
             'isdone' => $item['isdone'],
             'isinprogress' => $item['isinprogress'],
+            'isawaiting' => $item['isawaiting'],
             'islocked' => $item['islocked'],
             'isplanned' => $plan !== null,
             'plantext' => $plantext,
-            'candrag' => !$item['isdone'],
+            'candrag' => !$item['isdone'] && !$item['isawaiting'],
             'hasnote' => $item['note'] !== '',
             'note' => $item['note'],
             'hascompetencies' => $count > 0,
@@ -981,7 +1096,8 @@ final class planner {
             'hasperiod' => $period > 0,
             'periodtext' => $period > 0 ? get_string('periodshort', 'block_workplanner', $period) : '',
             'isdone' => $item['isdone'],
-            'candrag' => !$isdeadline && !$item['isdone'],
+            'isawaiting' => $item['isawaiting'],
+            'candrag' => !$isdeadline && !$item['isdone'] && !$item['isawaiting'],
         ];
     }
 
