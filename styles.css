@@ -323,6 +323,21 @@
     display: none;
 }
 
+/* Learning information of course sections. */
+.block_workplanner .block_workplanner-sectioninfo {
+    padding: 0.5rem 0.75rem;
+    border: 1px solid #dee2e6;
+    border-radius: 0.5rem;
+}
+
+.block_workplanner .block_workplanner-sectioninfo summary {
+    cursor: pointer;
+}
+
+.block_workplanner .block_workplanner-sectioninfotext > :last-child {
+    margin-bottom: 0;
+}
+
 /* Drag and drop. */
 .block_workplanner [data-draggable="true"] {
     cursor: grab;

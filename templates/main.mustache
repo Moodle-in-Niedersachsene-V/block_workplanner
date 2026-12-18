@@ -32,6 +32,7 @@
       data-action="section" on the section selection
     * data-action="view" with data-view on the view switch, data-action="timetable" on the timetable button
     * data-region="infos-section" on the information section, hidden when there is no information
+    * data-region="sectioninfos-section" on the learning information, hidden when there is none
 
     Context variables required for this template:
     * rootid - Id of the root element
@@ -40,6 +41,7 @@
     * sectionid, hassections, sections - Section selection of the chosen course (id, name, selected)
     * weekstart - Start of the shown week
     * help - Help icons of the sections (infos, tasks, week, later, progress, competencies)
+    * hassectioninfos, sectioninfos - Learning information of sections, see block_workplanner/sectioninfos
     * hasinfos, infos - Teacher information, see block_workplanner/infos
     * dated, paths, free - Tasks, see block_workplanner/tasks_dated, tasks_path, tasks_free
     * view, isoverview, isperiods, isday, hasperiods - View of the week plan
@@ -52,7 +54,7 @@
     {
         "rootid": "block_workplanner1",
         "canplan": true,
-        "courseid": 0, "sectionid": 0, "hassections": false, "sections": [],
+        "courseid": 0, "sectionid": 0, "hassections": false, "sections": [], "hassectioninfos": false, "sectioninfos": [],
         "courses": [
             {"id": 5, "name": "Maths 7b", "selected": false},
             {"id": 6, "name": "German 7b", "selected": false}
@@ -129,6 +131,19 @@
         </span>
         {{#help.coursefilter}}{{>core/help_icon}}{{/help.coursefilter}}
     </div>
+
+    <section class="block_workplanner-section block_workplanner-sectioninfos card mb-3" aria-labelledby="{{rootid}}-sectioninfos"
+        data-region="sectioninfos-section"{{^hassectioninfos}} hidden{{/hassectioninfos}}>
+        <div class="card-body">
+            <h4 id="{{rootid}}-sectioninfos" class="h5 d-flex align-items-center">
+                {{#str}}sectioninfos, block_workplanner{{/str}}
+                {{#help.sectioninfos}}{{>core/help_icon}}{{/help.sectioninfos}}
+            </h4>
+            <div data-region="sectioninfos" data-template="block_workplanner/sectioninfos">
+                {{> block_workplanner/sectioninfos}}
+            </div>
+        </div>
+    </section>
 
     <section class="block_workplanner-section block_workplanner-infos card mb-3" aria-labelledby="{{rootid}}-infos"
         data-region="infos-section"{{^hasinfos}} hidden{{/hasinfos}}>

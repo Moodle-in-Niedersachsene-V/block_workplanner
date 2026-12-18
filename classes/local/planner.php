@@ -116,6 +116,7 @@ final class planner {
         $infos = [];
         $courseoptions = [];
         $sectionoptions = [];
+        $sectioninfos = [];
         $colours = [];
         $courseinfo = [];
         $colour = 0;
@@ -139,6 +140,7 @@ final class planner {
             $result = $this->collect_course($course, $coursename, $colour, $hook, $plans);
             if ($courseid) {
                 [$result, $sectionid, $sectionoptions] = $this->filter_section($result, $sectionid);
+                $sectioninfos = $this->choose_sectioninfos($result['sectioninfos'], $sectionid);
             }
             $items += $result['items'];
             foreach ($result['paths'] as $path) {
@@ -193,6 +195,8 @@ final class planner {
             'hasperiods' => $hasperiods,
             'periodweek' => $this->export_period_week($week, $placed, $timetable, $courseinfo),
             'dayview' => $this->export_day($this->choose_day($week, $day), $placed, $timetable, $courseinfo),
+            'hassectioninfos' => !empty($sectioninfos),
+            'sectioninfos' => $sectioninfos,
             'hasinfos' => !empty($infos),
             'infos' => $infos,
             'hasdated' => !empty($dated),
@@ -351,7 +355,87 @@ final class planner {
             }
         }
 
-        return ['items' => $items, 'paths' => $visiblepaths, 'progress' => $progress, 'sections' => $sections];
+        return [
+            'items' => $items,
+            'paths' => $visiblepaths,
+            'progress' => $progress,
+            'sections' => $sections,
+            'sectioninfos' => $this->export_sectioninfos($course, $modinfo, $hook, $items),
+        ];
+    }
+
+    /**
+     * Exports the learning information other plugins added for the visible sections of a course.
+     *
+     * The text is cleaned with format_text() in the course context. The progress counts the
+     * activities of the section with completion tracking.
+     *
+     * @param \stdClass $course
+     * @param \course_modinfo $modinfo
+     * @param extend_planner $hook
+     * @param array $items Activities of the course by course module id.
+     * @return array Entries in the order of the sections.
+     */
+    private function export_sectioninfos(\stdClass $course, \course_modinfo $modinfo, extend_planner $hook, array $items): array {
+        $infos = $hook->get_sectioninfos((int) $course->id);
+        if (!$infos) {
+            return [];
+        }
+        $context = \context_course::instance((int) $course->id);
+        $result = [];
+        foreach ($modinfo->get_section_info_all() as $section) {
+            $info = $infos[(int) $section->id] ?? null;
+            if (!$info || !$section->uservisible) {
+                continue;
+            }
+            $sectionitems = array_filter(
+                $items,
+                fn(array $item): bool => $item['sectionid'] === (int) $section->id && $item['istracked']
+            );
+            $done = count(array_filter($sectionitems, fn(array $item): bool => $item['isdone']));
+            $byline = '';
+            if ($info['authorname'] !== '' && $info['timemodified'] > 0) {
+                $byline = get_string('sectioninfoby', 'block_workplanner', (object) [
+                    'author' => $info['authorname'],
+                    'date' => userdate($info['timemodified'], get_string('strftimedateshort', 'langconfig')),
+                ]);
+            } else if ($info['authorname'] !== '') {
+                $byline = $info['authorname'];
+            }
+            $result[] = [
+                'sectionid' => (int) $section->id,
+                'name' => get_section_name((int) $course->id, $section),
+                'url' => course_get_url((int) $course->id, $section->section)->out(false),
+                'text' => format_text($info['text'], $info['format'], ['context' => $context, 'para' => false]),
+                'hasbyline' => $byline !== '',
+                'byline' => $byline,
+                'hasprogress' => !empty($sectionitems),
+                'progresstext' => get_string('sectioninfoprogress', 'block_workplanner', (object) [
+                    'done' => $done,
+                    'total' => count($sectionitems),
+                ]),
+                'isopen' => false,
+            ];
+        }
+        return $result;
+    }
+
+    /**
+     * Chooses the learning information to show for the chosen section.
+     *
+     * With one section chosen only its information is shown, opened. Otherwise all sections
+     * with information are listed, closed.
+     *
+     * @param array $sectioninfos Result of export_sectioninfos().
+     * @param int $sectionid Chosen section, 0 for all sections.
+     * @return array
+     */
+    private function choose_sectioninfos(array $sectioninfos, int $sectionid): array {
+        if ($sectionid === 0) {
+            return $sectioninfos;
+        }
+        $chosen = array_values(array_filter($sectioninfos, fn(array $info): bool => $info['sectionid'] === $sectionid));
+        return array_map(fn(array $info): array => ['isopen' => true] + $info, $chosen);
     }
 
     /**

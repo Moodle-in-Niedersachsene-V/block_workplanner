@@ -15,6 +15,10 @@ helps them plan their work.
 
   Learners drag activities onto a day or a lesson, or use the "Plan" menu, which also
   works with the keyboard and on touch screens. The planner remembers the chosen view.
+- **Learning information**: when one course is chosen, the planner shows the learning
+  information of its sections (goals, requirements, time frame) that another plugin such as
+  the course assistant provides through the hook (`add_sectioninfo`). With a section chosen
+  it is opened; the text is cleaned with `format_text()`.
 - **Waiting for a grade**: a submitted assignment that has no (released) grade yet shows
   "Submitted, waiting for grade" instead of "Done", even if its completion rule is the
   submission. Group submissions are not considered.

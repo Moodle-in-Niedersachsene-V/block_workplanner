@@ -161,6 +161,18 @@ class get_planner extends external_api {
                     self::heading_fields() + self::slot_fields()
                 )),
             ]),
+            'hassectioninfos' => new external_value(PARAM_BOOL, 'Whether there is learning information for sections'),
+            'sectioninfos' => new external_multiple_structure(new external_single_structure([
+                'sectionid' => new external_value(PARAM_INT, 'Section id'),
+                'name' => new external_value(PARAM_TEXT, 'Section name'),
+                'url' => new external_value(PARAM_URL, 'Address of the section in the course'),
+                'text' => new external_value(PARAM_RAW, 'Learning information, cleaned with format_text()'),
+                'hasbyline' => new external_value(PARAM_BOOL, 'Whether author or date are shown'),
+                'byline' => new external_value(PARAM_TEXT, 'Author and date of the information'),
+                'hasprogress' => new external_value(PARAM_BOOL, 'Whether the section has activities with completion'),
+                'progresstext' => new external_value(PARAM_TEXT, 'Finished activities of the section as text'),
+                'isopen' => new external_value(PARAM_BOOL, 'Whether the information is shown opened'),
+            ])),
             'hasinfos' => new external_value(PARAM_BOOL, 'Whether there is teacher information'),
             'infos' => new external_multiple_structure(new external_single_structure([
                 'coursename' => new external_value(PARAM_TEXT, 'Course name'),

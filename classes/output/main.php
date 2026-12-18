@@ -34,7 +34,9 @@ use core\output\templatable;
  */
 class main implements renderable, templatable {
     /** @var string[] Sections that carry a help icon; each needs the strings key and key_help. */
-    private const HELP = ['coursefilter', 'infos', 'tasks', 'week', 'later', 'progress', 'competencies', 'timetable'];
+    private const HELP = [
+        'coursefilter', 'sectioninfos', 'infos', 'tasks', 'week', 'later', 'progress', 'competencies', 'timetable',
+    ];
 
     /** @var string Id of the root element, used by the JavaScript module. */
     private string $rootid;

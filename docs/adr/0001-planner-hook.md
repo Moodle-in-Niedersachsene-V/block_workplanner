@@ -19,8 +19,13 @@ courses. Callbacks may call:
 - `add_info(int $courseid, string $text, string $authorname, int $timecreated)`
 - `add_note(int $cmid, string $text)`
 - `add_competency(int $cmid, int $competencyid, string $title)`
+- `add_sectioninfo(int $courseid, int $sectionid, string $text, int $format = FORMAT_HTML,
+  string $authorname = '', int $timemodified = 0)` (since build 2026102017)
 
-All texts are plain text; the planner escapes them in the templates. Data for courses
+All texts are plain text, which the planner escapes in the templates, except the learning
+information of a section: it is formatted text (for example from a text editor), which the
+planner cleans with `format_text()` in the course context. Embedded file links must already be
+rewritten with `file_rewrite_pluginfile_urls()`. Data for courses
 outside `courseids` is ignored. Callbacks check their own permissions and must be fast,
 since they run on every dashboard view.
 

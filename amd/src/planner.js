@@ -40,6 +40,7 @@ const SELECTORS = {
     WEEKREGION: '[data-region="week"]',
     STATUS: '[data-region="status"]',
     INFOS: '[data-region="infos-section"]',
+    SECTIONINFOS: '[data-region="sectioninfos-section"]',
     COURSE: '[data-action="course"]',
     SECTION: '[data-action="section"]',
     DRAGGABLE: '[data-draggable="true"]',
@@ -122,6 +123,7 @@ const render = (root, data, canPlan, selector = SELECTORS.REGIONS) => {
     root.dataset.sectionid = data.sectionid;
     root.dataset.day = data.dayview.day;
     root.querySelector(SELECTORS.INFOS).hidden = !data.hasinfos;
+    root.querySelector(SELECTORS.SECTIONINFOS).hidden = !data.hassectioninfos;
     const regions = Array.from(root.querySelectorAll(selector));
     return Promise.all(regions.map((region) => Templates.renderForPromise(region.dataset.template, context)
         .then(({html, js}) => {

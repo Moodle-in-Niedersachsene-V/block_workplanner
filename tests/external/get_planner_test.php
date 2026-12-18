@@ -346,4 +346,43 @@ final class get_planner_test extends \advanced_testcase {
         $cards = array_column($result['free'], null, 'cmid');
         $this->assertFalse($cards[(int) $assign->cmid]['isawaiting']);
     }
+
+    /**
+     * Learning information of a section is cleaned, shown for one chosen course and opened for a chosen section.
+     *
+     * @return void
+     */
+    public function test_section_learning_information(): void {
+        $this->resetAfterTest();
+        $generator = $this->getDataGenerator();
+        $course = $generator->create_course(['numsections' => 2]);
+        $generator->create_module('page', ['course' => $course->id, 'section' => 1]);
+        $student = $generator->create_and_enrol($course, 'student');
+        $this->setUser($student);
+        $sectionid = (int) get_fast_modinfo($course)->get_section_info(1)->id;
+        $this->redirectHook(
+            \block_workplanner\hook\extend_planner::class,
+            function (\block_workplanner\hook\extend_planner $hook) use ($course, $sectionid): void {
+                if (in_array((int) $course->id, $hook->courseids, true)) {
+                    $text = '<p>Goal</p><script>alert(1)</script>';
+                    $hook->add_sectioninfo((int) $course->id, $sectionid, $text, FORMAT_HTML, 'Anna');
+                }
+            }
+        );
+
+        $result = external_api::clean_returnvalue(get_planner::execute_returns(), get_planner::execute(0, (int) $course->id));
+        $this->assertTrue($result['hassectioninfos']);
+        $this->assertStringContainsString('Goal', $result['sectioninfos'][0]['text']);
+        $this->assertStringNotContainsString('<script', $result['sectioninfos'][0]['text']);
+        $this->assertFalse($result['sectioninfos'][0]['isopen']);
+
+        $result = external_api::clean_returnvalue(
+            get_planner::execute_returns(),
+            get_planner::execute(0, (int) $course->id, 0, $sectionid)
+        );
+        $this->assertTrue($result['sectioninfos'][0]['isopen']);
+
+        $result = external_api::clean_returnvalue(get_planner::execute_returns(), get_planner::execute(0));
+        $this->assertFalse($result['hassectioninfos']);
+    }
 }

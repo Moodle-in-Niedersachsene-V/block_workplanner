@@ -17,6 +17,10 @@ und hilft, die Arbeit einzuteilen.
   Lernende ziehen Aktivitäten auf einen Tag oder eine Stunde oder nutzen das Menü
   „Einplanen“, das auch mit der Tastatur und auf Touch-Geräten funktioniert. Die gewählte
   Ansicht bleibt gespeichert.
+- **Lerninformationen**: Ist ein Kurs gewählt, zeigt der Planer die Lerninformationen
+  seiner Abschnitte (Lernziele, Anforderungen, Zeitraum), die ein anderes Plugin wie der
+  Kursassistent über den Hook liefert (`add_sectioninfo`). Bei gewähltem Abschnitt ist sie
+  aufgeklappt; der Text wird mit `format_text()` bereinigt.
 - **Wartet auf Bewertung**: Eine abgegebene Aufgabe ohne (freigegebene) Bewertung zeigt
   „Abgegeben, wird bewertet“ statt „Erledigt“, auch wenn die Abschlussregel die Abgabe
   ist. Gruppenabgaben werden nicht berücksichtigt.
