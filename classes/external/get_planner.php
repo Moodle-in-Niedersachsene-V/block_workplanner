@@ -44,6 +44,7 @@ class get_planner extends external_api {
      * @return external_function_parameters
      */
     public static function execute_parameters(): external_function_parameters {
+        // Moodle passes the parameters to execute() in this order, so it must match the signature.
         return new external_function_parameters([
             'weekstart' => new external_value(
                 PARAM_INT,
@@ -52,15 +53,15 @@ class get_planner extends external_api {
                 0
             ),
             'courseid' => new external_value(PARAM_INT, 'Course to show, 0 for all courses', VALUE_DEFAULT, 0),
-            'sectionid' => new external_value(
-                PARAM_INT,
-                'Section of the chosen course to show, 0 for all sections',
-                VALUE_DEFAULT,
-                0
-            ),
             'day' => new external_value(
                 PARAM_INT,
                 'Any time on the day of the day view, 0 for the default day; it also chooses the week',
+                VALUE_DEFAULT,
+                0
+            ),
+            'sectionid' => new external_value(
+                PARAM_INT,
+                'Section of the chosen course to show, 0 for all sections',
                 VALUE_DEFAULT,
                 0
             ),

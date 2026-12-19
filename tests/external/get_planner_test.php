@@ -437,4 +437,16 @@ final class get_planner_test extends \advanced_testcase {
         $this->assertTrue($result['isthisweek']);
         $this->assertGreaterThan(946684800, $result['dayview']['day']);
     }
+
+    /**
+     * Moodle passes the parameters in the order of execute_parameters(), so it must match execute().
+     *
+     * @return void
+     */
+    public function test_parameter_order_matches_signature(): void {
+        $method = new \ReflectionMethod(get_planner::class, 'execute');
+        $names = array_map(fn(\ReflectionParameter $parameter): string => $parameter->getName(), $method->getParameters());
+
+        $this->assertSame($names, array_keys(get_planner::execute_parameters()->keys));
+    }
 }
