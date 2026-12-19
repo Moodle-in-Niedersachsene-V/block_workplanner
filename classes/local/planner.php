@@ -289,6 +289,7 @@ final class planner {
         $done = 0;
         $overdue = 0;
         $awaiting = $this->get_awaiting_grading($course, $modinfo);
+        $parents = $this->get_parent_sections($modinfo);
         foreach ($modinfo->get_cms() as $cm) {
             if ($cm->deletioninprogress || !$cm->is_visible_on_course_page()) {
                 continue;
@@ -306,6 +307,7 @@ final class planner {
                 $plans[(int) $cm->id] ?? null,
                 isset($awaiting[(int) $cm->id])
             );
+            $item['topsectionid'] = $parents[$item['sectionid']] ?? $item['sectionid'];
             $items[(int) $cm->id] = $item;
 
             if ($item['istracked']) {
@@ -347,10 +349,16 @@ final class planner {
             ];
         }
 
+        $sectioninfos = $this->export_sectioninfos($course, $modinfo, $hook, $items, $parents);
+        $withinfo = array_column($sectioninfos, 'topsectionid');
         $sections = [];
         foreach ($modinfo->get_section_info_all() as $section) {
             $sectionid = (int) $section->id;
-            if ($section->uservisible && array_filter($items, fn(array $item): bool => $item['sectionid'] === $sectionid)) {
+            if (isset($parents[$sectionid]) || !$section->uservisible) {
+                continue;
+            }
+            $hasitems = (bool) array_filter($items, fn(array $item): bool => $item['topsectionid'] === $sectionid);
+            if ($hasitems || in_array($sectionid, $withinfo, true)) {
                 $sections[] = ['id' => $sectionid, 'name' => get_section_name((int) $course->id, $section)];
             }
         }
@@ -360,8 +368,32 @@ final class planner {
             'paths' => $visiblepaths,
             'progress' => $progress,
             'sections' => $sections,
-            'sectioninfos' => $this->export_sectioninfos($course, $modinfo, $hook, $items),
+            'sectioninfos' => $sectioninfos,
         ];
+    }
+
+    /**
+     * Maps each subsection to the section that holds it.
+     *
+     * Since Moodle 5.0 a section can hold subsections (mod_subsection). The section selection
+     * lists only top-level sections; activities and learning information of a subsection belong
+     * to the section that holds it.
+     *
+     * @param \course_modinfo $modinfo
+     * @return array Parent section id by subsection id.
+     */
+    private function get_parent_sections(\course_modinfo $modinfo): array {
+        $parents = [];
+        foreach ($modinfo->get_cms() as $cm) {
+            if (!method_exists($cm, 'get_delegated_section_info')) {
+                break;
+            }
+            $delegated = $cm->get_delegated_section_info();
+            if ($delegated) {
+                $parents[(int) $delegated->id] = (int) $cm->section;
+            }
+        }
+        return $parents;
     }
 
     /**
@@ -374,23 +406,40 @@ final class planner {
      * @param \course_modinfo $modinfo
      * @param extend_planner $hook
      * @param array $items Activities of the course by course module id.
-     * @return array Entries in the order of the sections.
+     * @param array $parents Parent section id by subsection id, see get_parent_sections().
+     * @return array Entries in the order of the sections; subsections follow the section that holds them.
      */
-    private function export_sectioninfos(\stdClass $course, \course_modinfo $modinfo, extend_planner $hook, array $items): array {
+    private function export_sectioninfos(
+        \stdClass $course,
+        \course_modinfo $modinfo,
+        extend_planner $hook,
+        array $items,
+        array $parents
+    ): array {
         $infos = $hook->get_sectioninfos((int) $course->id);
         if (!$infos) {
             return [];
         }
         $context = \context_course::instance((int) $course->id);
+        $positions = [];
+        foreach ($modinfo->get_section_info_all() as $section) {
+            $positions[(int) $section->id] = (int) $section->section;
+        }
         $result = [];
         foreach ($modinfo->get_section_info_all() as $section) {
             $info = $infos[(int) $section->id] ?? null;
             if (!$info || !$section->uservisible) {
                 continue;
             }
+            $topsectionid = $parents[(int) $section->id] ?? (int) $section->id;
+            if (!$modinfo->get_section_info_by_id($topsectionid)?->uservisible) {
+                continue;
+            }
             $sectionitems = array_filter(
                 $items,
-                fn(array $item): bool => $item['sectionid'] === (int) $section->id && $item['istracked']
+                fn(array $item): bool => $item['istracked'] && (isset($parents[(int) $section->id])
+                    ? $item['sectionid'] === (int) $section->id
+                    : $item['topsectionid'] === (int) $section->id)
             );
             $done = count(array_filter($sectionitems, fn(array $item): bool => $item['isdone']));
             $byline = '';
@@ -405,7 +454,9 @@ final class planner {
             $result[] = [
                 'sectionid' => (int) $section->id,
                 'name' => get_section_name((int) $course->id, $section),
-                'url' => course_get_url((int) $course->id, $section->section)->out(false),
+                'topsectionid' => $topsectionid,
+                'order' => [$positions[$topsectionid] ?? 0, isset($parents[(int) $section->id]) ? 1 : 0, (int) $section->section],
+                'url' => (new \moodle_url('/course/section.php', ['id' => (int) $section->id]))->out(false),
                 'text' => format_text($info['text'], $info['format'], ['context' => $context, 'para' => false]),
                 'hasbyline' => $byline !== '',
                 'byline' => $byline,
@@ -417,7 +468,11 @@ final class planner {
                 'isopen' => false,
             ];
         }
-        return $result;
+        usort($result, fn(array $a, array $b): int => $a['order'] <=> $b['order']);
+        return array_map(function (array $info): array {
+            unset($info['order']);
+            return $info;
+        }, $result);
     }
 
     /**
@@ -434,7 +489,7 @@ final class planner {
         if ($sectionid === 0) {
             return $sectioninfos;
         }
-        $chosen = array_values(array_filter($sectioninfos, fn(array $info): bool => $info['sectionid'] === $sectionid));
+        $chosen = array_values(array_filter($sectioninfos, fn(array $info): bool => $info['topsectionid'] === $sectionid));
         return array_map(fn(array $info): array => ['isopen' => true] + $info, $chosen);
     }
 
@@ -458,7 +513,7 @@ final class planner {
             return [$result, 0, $options];
         }
 
-        $result['items'] = array_filter($result['items'], fn(array $item): bool => $item['sectionid'] === $sectionid);
+        $result['items'] = array_filter($result['items'], fn(array $item): bool => $item['topsectionid'] === $sectionid);
         $paths = [];
         foreach ($result['paths'] as $path) {
             $steps = array_values(array_filter($path, fn(int $cmid): bool => isset($result['items'][$cmid])));

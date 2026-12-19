@@ -385,4 +385,56 @@ final class get_planner_test extends \advanced_testcase {
         $result = external_api::clean_returnvalue(get_planner::execute_returns(), get_planner::execute(0));
         $this->assertFalse($result['hassectioninfos']);
     }
+
+    /**
+     * Learning information in a subsection belongs to the section that holds it.
+     *
+     * @return void
+     */
+    public function test_section_learning_information_in_subsection(): void {
+        $this->resetAfterTest();
+        $generator = $this->getDataGenerator();
+        $course = $generator->create_course(['numsections' => 1]);
+        $generator->create_module('page', ['course' => $course->id, 'section' => 1]);
+        $subsection = $generator->create_module('subsection', ['course' => $course->id, 'section' => 1]);
+        $modinfo = get_fast_modinfo($course);
+        $parentid = (int) $modinfo->get_section_info(1)->id;
+        $subsectionid = (int) $modinfo->get_cm($subsection->cmid)->get_delegated_section_info()->id;
+        $student = $generator->create_and_enrol($course, 'student');
+        $this->setUser($student);
+        $this->redirectHook(
+            \block_workplanner\hook\extend_planner::class,
+            function (\block_workplanner\hook\extend_planner $hook) use ($course, $subsectionid): void {
+                if (in_array((int) $course->id, $hook->courseids, true)) {
+                    $hook->add_sectioninfo((int) $course->id, $subsectionid, '<p>Goal</p>');
+                }
+            }
+        );
+
+        $result = external_api::clean_returnvalue(
+            get_planner::execute_returns(),
+            get_planner::execute(0, (int) $course->id, 0, $parentid)
+        );
+        $this->assertSame($parentid, $result['sectionid']);
+        $this->assertNotContains($subsectionid, array_column($result['sections'], 'id'));
+        $this->assertCount(1, $result['sectioninfos']);
+        $this->assertSame($subsectionid, $result['sectioninfos'][0]['sectionid']);
+        $this->assertSame($parentid, $result['sectioninfos'][0]['topsectionid']);
+        $this->assertTrue($result['sectioninfos'][0]['isopen']);
+    }
+
+    /**
+     * A week or day before 2000 is ignored and the current week is shown.
+     *
+     * @return void
+     */
+    public function test_implausible_day_shows_current_week(): void {
+        $this->resetAfterTest();
+        $this->setUser($this->getDataGenerator()->create_user());
+
+        $result = external_api::clean_returnvalue(get_planner::execute_returns(), get_planner::execute(1, 0, 1));
+
+        $this->assertTrue($result['isthisweek']);
+        $this->assertGreaterThan(946684800, $result['dayview']['day']);
+    }
 }

@@ -35,6 +35,9 @@ use core_external\external_value;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class get_planner extends external_api {
+    /** @var int Earliest accepted time for the week and day: 1 January 2000. */
+    private const EARLIEST = 946684800;
+
     /**
      * Describes the parameters.
      *
@@ -87,11 +90,14 @@ class get_planner extends external_api {
         require_capability('block/workplanner:view', $context);
 
         $now = time();
-        $reference = $params['day'] > 0 ? $params['day'] : ($params['weekstart'] > 0 ? $params['weekstart'] : $now);
+        // Times before 2000 cannot be meant; they would show the week of 1 January 1970.
+        $day = $params['day'] >= self::EARLIEST ? $params['day'] : 0;
+        $weekstart = $params['weekstart'] >= self::EARLIEST ? $params['weekstart'] : 0;
+        $reference = $day > 0 ? $day : ($weekstart > 0 ? $weekstart : $now);
         return (new planner((int) $USER->id, $now))->export(
             week::containing($reference),
             $params['courseid'],
-            $params['day'],
+            $day,
             $params['sectionid']
         );
     }
@@ -164,6 +170,7 @@ class get_planner extends external_api {
             'hassectioninfos' => new external_value(PARAM_BOOL, 'Whether there is learning information for sections'),
             'sectioninfos' => new external_multiple_structure(new external_single_structure([
                 'sectionid' => new external_value(PARAM_INT, 'Section id'),
+                'topsectionid' => new external_value(PARAM_INT, 'Top-level section that holds the section, or the section itself'),
                 'name' => new external_value(PARAM_TEXT, 'Section name'),
                 'url' => new external_value(PARAM_URL, 'Address of the section in the course'),
                 'text' => new external_value(PARAM_RAW, 'Learning information, cleaned with format_text()'),

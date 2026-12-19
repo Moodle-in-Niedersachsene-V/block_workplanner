@@ -22,12 +22,12 @@
     be opened. The text is cleaned with format_text() on the server.
 
     Context variables required for this template:
-    * sectioninfos - Entries with sectionid, name, url, text, hasbyline, byline, hasprogress, progresstext, isopen
+    * sectioninfos - Entries with sectionid, topsectionid, name, url, text, hasbyline, byline, hasprogress, progresstext, isopen
 
     Example context (json):
     {
         "sectioninfos": [
-            {"sectionid": 7, "name": "Fractions", "url": "https://example.com/course/view.php?id=5&section=2",
+            {"sectionid": 7, "topsectionid": 7, "name": "Fractions", "url": "https://example.com/course/view.php?id=5&section=2",
              "text": "<p><strong>Goals:</strong> I can add fractions.</p>", "hasbyline": true,
              "byline": "Anna Becker, 12 December", "hasprogress": true, "progresstext": "2 of 5 tasks done",
              "isopen": true}
